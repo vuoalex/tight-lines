@@ -27,3 +27,6 @@ backend/src/TightLines.Web/wwwroot/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Local Claude Code tooling (launch configs may hold dev-only test credentials)
+.claude/
