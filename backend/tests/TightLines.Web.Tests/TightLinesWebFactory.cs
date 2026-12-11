@@ -31,15 +31,31 @@ public sealed class TightLinesWebFactory : WebApplicationFactory<Program>, IAsyn
             {
                 ["ConnectionStrings:DefaultConnection"] = TestConnectionString,
                 ["Storage:UploadsPath"] = _uploadsPath,
+                ["Seed:AdminEmail"] = AdminEmail,
+                ["Seed:AdminPassword"] = AdminPassword,
+                ["Seed:AdminHandle"] = "test-admin",
             });
         });
     }
 
+    // Test-only admin account, created by IdentitySeeder at startup.
+    public const string AdminEmail = "admin@tightlines.test";
+    public const string AdminPassword = "admin-test-1";
+
     public async Task InitializeAsync()
     {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await db.Database.MigrateAsync();
+        // Migrate before the host starts: Program.cs runs IdentitySeeder on startup,
+        // which needs the tables to exist.
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(TestConnectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        await using (var db = new AppDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+        }
+
+        _ = Services; // starts the host, which runs the seeder
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;

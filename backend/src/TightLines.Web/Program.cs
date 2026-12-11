@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TightLines.Web.Data;
 using TightLines.Web.Data.Entities;
+using TightLines.Web.Endpoints;
 using TightLines.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options
@@ -19,7 +21,22 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services
     .AddIdentity<AppUser, IdentityRole<int>>(options =>
     {
+        // UserName is the public handle; keep these characters in sync with RegisterRequest's regex.
         options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters =
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+
+        // Keep in sync with the password hint in RegisterView.vue.
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequiredUniqueChars = 1;
+
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
@@ -29,6 +46,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.ExpireTimeSpan = TimeSpan.FromDays(7);
+    options.SlidingExpiration = true;
 
     options.Events.OnRedirectToLogin = context =>
     {
@@ -42,7 +61,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AuthPolicies.Admin, policy => policy.RequireRole(AppRoles.Admin));
 
 // Reverse proxy (Render/Railway terminate TLS)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -61,6 +81,8 @@ builder.Services.AddSingleton<IImageStorageService>(sp =>
 });
 
 var app = builder.Build();
+
+await IdentitySeeder.SeedAsync(app.Services);
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
@@ -90,6 +112,9 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
         : Results.Json(new { status = "unavailable", database = "unreachable" },
             statusCode: StatusCodes.Status503ServiceUnavailable);
 });
+
+app.MapAuthEndpoints();
+app.MapAdminEndpoints();
 
 app.Map("/api/{**catchall}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
