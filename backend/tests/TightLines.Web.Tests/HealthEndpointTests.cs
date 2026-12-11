@@ -5,7 +5,8 @@ using TightLines.Web.Data;
 
 namespace TightLines.Web.Tests;
 
-public class HealthEndpointTests(TightLinesWebFactory factory) : IClassFixture<TightLinesWebFactory>
+[Collection(WebCollection.Name)]
+public class HealthEndpointTests(TightLinesWebFactory factory)
 {
     [Fact]
     public async Task Health_ReturnsOk_WhenDatabaseIsReachable()

@@ -37,8 +37,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             user.HasIndex(u => u.NormalizedUserName).HasDatabaseName("ix_users_normalized_user_name");
             user.HasIndex(u => u.NormalizedEmail).HasDatabaseName("ix_users_normalized_email");
 
-            user.Property(u => u.Handle).HasMaxLength(32).IsRequired();
-            user.HasIndex(u => u.Handle).IsUnique();
             user.Property(u => u.DisplayName).HasMaxLength(64).IsRequired();
             user.Property(u => u.Bio).HasMaxLength(500);
             user.Property(u => u.AvatarKey).HasMaxLength(256);
