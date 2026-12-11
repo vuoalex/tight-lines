@@ -1,0 +1,97 @@
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using TightLines.Web.Data;
+using TightLines.Web.Data.Entities;
+using TightLines.Web.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddProblemDetails();
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options
+        .UseNpgsql(
+            builder.Configuration.GetConnectionString("DefaultConnection"),
+            npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+        .UseSnakeCaseNamingConvention());
+
+builder.Services
+    .AddIdentity<AppUser, IdentityRole<int>>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
+});
+
+builder.Services.AddAuthorization();
+
+// Reverse proxy (Render/Railway terminate TLS)
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Register the image storage service as a singleton, which saves files to disk under the configured uploads path.
+builder.Services.AddSingleton<IImageStorageService>(sp =>
+{
+    var uploadsPath = sp.GetRequiredService<IConfiguration>()["Storage:UploadsPath"] ?? "../../local-uploads";
+    var contentRoot = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+    return new ImageStorageService(Path.GetFullPath(uploadsPath, contentRoot));
+});
+
+var app = builder.Build();
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Check connection to the database.
+app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
+{
+    bool connected;
+    try
+    {
+        connected = await db.Database.CanConnectAsync(ct);
+    }
+    catch
+    {
+        connected = false;
+    }
+
+    return connected
+        ? Results.Ok(new { status = "ok", database = "connected" })
+        : Results.Json(new { status = "unavailable", database = "unreachable" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+});
+
+app.Map("/api/{**catchall}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
+
+app.Run();

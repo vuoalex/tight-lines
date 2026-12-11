@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TightLines.Core/TightLines.Core.csproj" />
+    <Project Path="src/TightLines.Web/TightLines.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TightLines.Core.Tests/TightLines.Core.Tests.csproj" />
+    <Project Path="tests/TightLines.Web.Tests/TightLines.Web.Tests.csproj" />
+  </Folder>
+</Solution>

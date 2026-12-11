@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.vs/
+**/.vscode/
+backend/local-uploads/
+backend/src/TightLines.Web/wwwroot/
+backend/tests/
+.git/
+.github/
+.env

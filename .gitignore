@@ -1,0 +1,29 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+*.local
+.eslintcache
+*.tsbuildinfo
+coverage/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Local data (uploads never live in wwwroot; wwwroot is filled by the Docker build)
+backend/local-uploads/
+backend/src/TightLines.Web/wwwroot/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
