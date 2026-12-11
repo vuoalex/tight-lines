@@ -19,7 +19,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="home">
+  <div class="home">
     <h1>Tight Lines</h1>
     <section aria-labelledby="health-heading">
       <h2 id="health-heading"><Activity :size="18" aria-hidden="true" /> API health</h2>
@@ -33,7 +33,7 @@ onMounted(async () => {
         <template v-else>Unavailable: {{ error }}</template>
       </p>
     </section>
-  </main>
+  </div>
 </template>
 
 <style scoped>
