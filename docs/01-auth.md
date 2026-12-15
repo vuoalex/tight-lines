@@ -11,14 +11,15 @@
 
 **Out of scope (post-MVP):**
 * Email confirmation, password reset emails, and 2FA.
-* Admin UI for changing roles or banning users (owned by the moderation spec).
+* Role management UI. Admins are config-seeded (see §2); this is a backlog item in the project plan.
+* User bans. These come in Sprint 3 (moderation), from the reported-posts queue.
 
 **Deferred (post-MVP polish):**
 * **Rate limiting** on `/login` and `/register` (`AddRateLimiter`, `429` responses). Until then, account lockout is the only brute-force protection.
 * **Data Protection key persistence** (`PersistKeysToFileSystem` on a Docker volume). Until then, the cookie encryption keys live inside the container, so a container restart or redeploy logs everyone out.
 
-**Deferred to the moderation sprint:**
-* **Security-stamp revalidation** (`SecurityStampValidatorOptions.ValidationInterval` plus `UpdateSecurityStampAsync` on role changes and bans). It belongs with the features that change roles and ban users. Until then, the roles stored in a cookie stay as they were at sign-in, and a cookie is only re-checked against the database every 30 minutes (Identity's default).
+**Deferred to Sprint 3 (moderation):**
+* **Security-stamp revalidation** (`SecurityStampValidatorOptions.ValidationInterval` = 1 minute, plus `UpdateSecurityStampAsync` when a user is banned). It ships together with user bans so a banned user's session ends promptly. Until then, a cookie is only re-checked against the database every 30 minutes (Identity's default).
 
 ---
 
@@ -216,7 +217,7 @@ Register `setUnauthorizedHandler` with this logic:
 2. If `router.currentRoute.value.meta.requiresAuth` (or `requiresAdmin`), go to `router.replace({ name: 'login', query: { redirect: currentRoute.fullPath } })`.
 
 ### `src/router/index.ts` (guards, meta & title)
-* **Typed meta**, in `src/router/meta.d.ts` or at the top of the router file:
+* **Typed meta**, at the top of `src/router/index.ts`:
 
   ```ts
   declare module 'vue-router' {
@@ -263,6 +264,8 @@ Register `setUnauthorizedHandler` with this logic:
   This rejects `//evil.com`, `/\evil.com`, `https://evil.com`, and `javascript:`. Login and register both use it after success.
 
 ### Views & components
+* **Shared helpers:** `components/FormField.vue` (label, "(required)", hint, error and ARIA wiring), `composables/useFormErrors.ts` (field/form errors and focus-on-error), `assets/base.css` (focus styles, form layout), and `api/admin.ts` (`pingAdmin`).
+* **`App.vue`** owns the "Skip to content" link, `<AppNavbar />`, and `<main id="main">`. Views render inside `<main>` and don't add their own.
 * **Shared form rules (both auth views):**
   * `<form novalidate>`, so errors are shown in our own accessible markup rather than browser bubbles.
   * Each required field's label contains the visible text "(required)" (e.g. `Email <span class="req">(required)</span>`), and the input has `required` / `aria-required="true"`.
@@ -283,7 +286,7 @@ Register `setUnauthorizedHandler` with this logic:
   * On success: `router.replace(safeRedirect(route.query.redirect))`.
 * **`ForbiddenView.vue` (`/forbidden`):** `<h1>Access denied</h1>`, a short explanation, and a link home.
 * **`AdminModerationView.vue` (`/admin`):** placeholder `<h1>Moderation</h1>`. On mount it calls `GET /api/admin/ping` and shows "Admin access confirmed" so the server-side role check is visible.
-* **`Navbar.vue`:**
+* **`AppNavbar.vue`** (two-word name required by the `vue/multi-word-component-names` lint rule):
   * Guest: Home, Log in, Register.
   * Member: Home, `@handle`, Log out button.
   * Admin: same as Member, plus an Admin link.
@@ -343,11 +346,11 @@ Each commit must leave the build green on its own. Ask for approval before each 
   * `AddValidation()`;
   * running `IdentitySeeder` at startup;
   * mapping the auth and admin endpoints (before the `/api/{**catchall}` 404).
-* `Data/IdentitySeeder.cs`.
+* `Data/IdentitySeeder.cs` and `Data/AppRoles.cs` (role and policy name constants).
 * `Dtos/AuthDtos.cs`.
 * `Endpoints/AuthEndpoints.cs` (including the Identity error → field key mapping).
 * `Endpoints/AdminEndpoints.cs` (`GET /api/admin/ping`).
-* `tests/TightLines.Web.Tests/AuthEndpointsTests.cs` (the 6 cases in §5).
+* `tests/TightLines.Web.Tests/AuthEndpointsTests.cs` (the 6 cases in §5), plus `WebCollection.cs`: all web tests share one factory, so startup seeders don't race on a fresh database. The factory migrates before the host starts.
 * **Gate:** `dotnet build` and `dotnet test TightLines.slnx` pass.
 
 ### Commit 2: Frontend (`feat(auth): add login, register and role-aware routing`)
@@ -358,5 +361,5 @@ Each commit must leave the build green on its own. Ask for approval before each 
 * `src/router/index.ts` (routes, typed `RouteMeta`, guards, title).
 * `src/router/safeRedirect.ts`.
 * Views: `LoginView.vue`, `RegisterView.vue`, `ForbiddenView.vue`, `AdminModerationView.vue`.
-* `src/components/Navbar.vue` (mounted in `App.vue`).
+* `src/components/AppNavbar.vue` (mounted in `App.vue`), plus the shared helpers listed in §4.
 * **Gate:** `npm run lint` and `npm run build` pass. Then walk through manual checks 1–8 in §5 with both apps running.

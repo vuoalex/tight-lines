@@ -1,0 +1,137 @@
+# Tight Lines — Project Plan & Architecture Overview
+
+## 1. Overview & Goal
+Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.NET Core Minimal API) and Vue 3.
+
+* **Core value:** Anglers can keep a personal fishing log or share catches (text, optional catch metadata: species, weight, location, date, and an image) with a chosen audience (`Private`, `Friends`, `Followers`, or `Public`).
+* **Discovery & moderation:** Guests and members browse approved public posts in a public gallery; logged-in members get a personal chronological feed from people they follow and friends. Public posts with images require moderator approval before appearing publicly, and any visible post can be reported and moderated.
+* **Target audience:** Fishing enthusiasts who want a dedicated log and community without unrelated social media noise.
+
+### User Roles & Personas
+* **Guest visitor:** Browses public gallery, public posts, and public profiles without an account; signs up/logs in to interact.
+* **Member (Private fisherman / Social angler):** Creates and edits posts with chosen visibility, follows anglers, sends/accepts friend requests, blocks users, likes, comments, and reports posts.
+* **Admin (Moderator):** Reviews pending public images (approve/reject) and reported posts (dismiss/remove) via the admin panel, and can ban a user from the reported-posts queue. Admin accounts are config-seeded; there is no role management UI in the MVP.
+
+---
+
+## 2. Application Flow
+1. **Guest:** Lands on Public Gallery (`/`) → views public posts and profiles → signs up or logs in when ready to interact.
+2. **Member:** Lands on Personal Feed (`/feed`) → can browse Public Gallery, visit profiles (follow, friend request, block), view posts (like, comment, report), or create/edit posts.
+3. **Publishing a post:**
+   * No image, or image on a non-public post (`Private`, `Friends`, `Followers`) → published immediately according to visibility level.
+   * Image on a `Public` post → enters `Pending` approval → Admin approves (published publicly) or rejects.
+4. **Admin:** Accesses Admin Panel (`/admin`) to approve/reject pending public images and review reported posts (dismiss, remove, or ban the author).
+
+---
+
+## 3. Architecture & Tech Stack
+
+| Layer | Technology | Responsibility |
+|---|---|---|
+| **Frontend** | Vue 3, Vite, TypeScript, Vue Router, Pinia, plain CSS, Lucide icons | Client-side routing, views, form validation, global auth state (`authStore`), route guards (`guestOnly`, `requiresAuth`, `requiresAdmin`). |
+| **Backend** | .NET 10, ASP.NET Core Minimal API, ASP.NET Core Identity | JSON endpoints, cookie-based auth, `Member` and `Admin` roles, request validation, protected image streaming. |
+| **Domain Logic** | `TightLines.Core` (no external dependencies) | Pure business rules built with TDD: post/profile visibility, block precedence, image review transitions, reporting & auto-hide limits. |
+| **Data & Storage** | EF Core (Code-First), PostgreSQL, local disk (Docker volume) | Relational persistence via `AppDbContext`. Uploaded images stored outside `wwwroot` and served only through visibility-checked endpoints. |
+| **Testing & CI** | xUnit, NSubstitute, PostgreSQL test DB in Docker, GitHub Actions | Unit tests for `Core`, PostgreSQL integration tests for `Web`, CI build + test on every push. |
+| **Deployment** | Docker Compose (local), single multi-stage Dockerfile (prod) | Same-origin SPA + API hosting on a container host (e.g. Render/Railway) with managed PostgreSQL and persistent disk storage for uploads. |
+
+---
+
+## 4. Site Map (Vue Client-Side Routes)
+
+| Route | View | Access | Features |
+|---|---|---|---|
+| `/` | Public Gallery | Public | Browse approved public posts; click through to public profiles and post details. |
+| `/login`, `/register` | Auth | Guest only | Sign up and log in; redirect authenticated users to `/feed`. |
+| `/feed` | Personal Feed | Member | Chronological feed of visible posts from followed anglers and friends. |
+| `/posts/new`, `/posts/:id/edit` | Post Editor | Member (owner) | Create/edit text, optional catch metadata (species, weight, location, date), visibility level, image upload + alt text. |
+| `/posts/:id` | Post Details | Visibility-checked | View post and image, like, comment, report post. |
+| `/u/:handle` | User Profile | Visibility-checked | View bio and accessible posts; follow, send/accept friend request, or block. |
+| `/settings` | Account & Social | Member | Update display name, bio, profile visibility; manage pending friend requests and blocked users. |
+| `/admin` | Admin Panel | Admin role | Two moderation queues: approve/reject pending public images; review/dismiss/remove reported posts and ban their authors. |
+
+---
+
+## 5. API Endpoints Overview
+
+| Group | Endpoints | Responsibility |
+|---|---|---|
+| **Auth** | `POST /api/auth/register\|login\|logout`, `GET /api/auth/me` | Identity cookie auth, session handling, roles, and current user summary. |
+| **Profiles & Social** | `GET /api/profiles/{handle}` (response includes `id`), `PUT /api/profiles/me`, `POST, DELETE /api/follows\|blocks/{userId}`, `POST, PUT, DELETE /api/friends/{userId}` | Profile visibility checks, editing your own profile, follow/unfollow, friend requests (a request to someone who already has a pending request to you auto-accepts it), and blocking (removing existing follows/friendships). |
+| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `POST, GET, PUT, DELETE /api/posts/{id}` | Visibility-filtered EF Core queries matching `Core` rules; excludes `AutoHidden` and `Removed` posts. |
+| **Interactions & Reports** | `POST, DELETE /api/posts/{id}/like`, `POST /api/posts/{id}/comments\|reports` | Likes, comments, and user reporting. |
+| **Protected Images** | `POST, GET /api/posts/{id}/image` | Stores uploads outside `wwwroot`. `GET` verifies visibility, blocks, and `ImageReviewStatus` before streaming. |
+| **Admin Moderation** | `GET /api/admin/images/pending`, `POST /api/admin/images/{postId}/approve\|reject`, `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve\|dismiss`, `POST /api/admin/users/{userId}/ban` | Admin-only moderation actions updating `ImageReviewStatus`, `ModerationStatus`, and `Reports.Status`, and banning users. |
+
+---
+
+## 6. Database Structure (PostgreSQL / EF Core)
+
+> **Note on `Users`:** Backed by ASP.NET Core Identity (`AppUser : IdentityUser<int>`). Identity's built-in `UserName` (unique via `NormalizedUserName`) is the single database source of truth for the public `handle`, mapped to `handle` at the API/frontend boundary.
+
+### Entities
+* **`Users` (`AppUser`):** `Id` (PK), `UserName` (UK, exposed as `handle`), `DisplayName` (non-unique), `Bio`, `AvatarKey`, `ProfileVisibility` (enum), `CreatedAt`.
+* **`Follows`:** `FollowerId` (PK, FK), `FolloweeId` (PK, FK), `CreatedAt`.
+* **`Friendships`:** `RequesterId` (PK, FK), `AddresseeId` (PK, FK), `Status` (enum), `CreatedAt`, `RespondedAt`. At most one row per pair: if `B` sends a request to `A` while `A → B` is pending, the existing row is accepted instead of a reverse row being created.
+* **`Blocks`:** `BlockerId` (PK, FK), `BlockedId` (PK, FK), `CreatedAt`.
+* **`Posts`:** `Id` (PK), `AuthorId` (FK), `Text`, `Visibility` (enum), `Species`, `Weight`, `Location`, `CatchDate`, `ImageKey`, `ImageAltText`, `ImageReviewStatus` (enum), `ModerationStatus` (enum), `CreatedAt`, `UpdatedAt`.
+* **`Comments`:** `Id` (PK), `PostId` (FK), `AuthorId` (FK), `Body`, `CreatedAt`.
+* **`Likes`:** `PostId` (PK, FK), `UserId` (PK, FK), `CreatedAt`.
+* **`Reports`:** `Id` (PK), `PostId` (FK), `ReporterId` (FK), `Reason`, `Status` (enum), `ReviewedById` (FK), `ReviewedAt`, `CreatedAt`. Unique index on (`PostId`, `ReporterId`): one report per user per post.
+
+> **Note on bans (Sprint 3):** a ban uses either Identity's indefinite lockout or an `IsBanned` flag on `AppUser`; the choice is made in the moderation spec.
+
+### Domain Enums (`TightLines.Core`)
+* **`VisibilityLevel`:** `Private`, `Friends`, `Followers`, `Public`. One enum type shared by `AppUser.ProfileVisibility` and `Post.Visibility`; they are separate properties, so a user with a public profile can still publish a private post.
+* **`ImageReviewStatus`:** `NotRequired`, `Pending`, `Approved`, `Rejected`.
+* **`ModerationStatus`:** `Active`, `AutoHidden`, `Removed` (`AutoHidden` triggers automatically when a post hits the report threshold).
+* **`FriendshipStatus`:** `Pending`, `Accepted`.
+* **`ReportStatus`:** `Open`, `Resolved`, `Dismissed`.
+
+---
+
+## 7. Accessibility (WCAG 2.1 Level AA)
+* **Keyboard:** All features usable via keyboard alone; visible focus styles; logical tab order; focus managed on view changes and form errors.
+* **Images:** Members can add alternative text (`ImageAltText`) to uploaded images.
+* **Color & Labels:** Required fields marked with visible `"required"` text (not color alone); minimum 4.5:1 text contrast; semantic HTML, explicit `<label>` elements, and `aria-label` on icon-only controls.
+* **Targets:** Buttons, menu items, and interactive controls sized for easy clicking.
+* **Verification:** Manual keyboard navigation, DevTools, and Lighthouse checks during development; automated `axe-core` + Playwright checks if time allows.
+
+---
+
+## 8. Test Strategy
+* **Unit tests (`TightLines.Core.Tests`, TDD):** xUnit (+ NSubstitute if needed) for visibility rules (visibility levels, follows, friends, blocks), image review transitions, and report/auto-hide limits with no database.
+* **Integration tests (`TightLines.Web.Tests`):** xUnit against a real PostgreSQL test database in Docker, verifying EF Core visibility queries, protected image access, auth/role guards, and DB constraints (e.g. one report per user per post).
+* **Manual UI & a11y testing:** Browser walkthroughs of auth, posts, social actions, admin queues, keyboard navigation, and Lighthouse.
+* **CI:** GitHub Actions builds and runs all automated tests on every push.
+
+---
+
+## 9. Sprint Roadmap (6 Weeks)
+*Story point scale: 1 SP ≈ ½ day, 3 SP ≈ 1 day, 5 SP ≈ ½ week, 8 SP ≈ 1 week.*
+
+### Sprint 1 — Weeks 1–2 (15 SP)
+* [x] **3 SP:** Finish project plan and documentation.
+* [x] **3 SP:** Set up GitHub repo, GitHub Actions, Docker Compose, and ASP.NET Core + Vue scaffolding.
+* [x] **1 SP:** Set up EF Core, `AppDbContext`, and ASP.NET Core Identity.
+* [ ] **3 SP:** Begin TDD for `TightLines.Core` and build unit tests.
+* [ ] **5 SP:** Build sign-up, login *(done in `01-auth`)*, and user profiles with visibility settings (including route-change focus management in `router.afterEach`).
+
+### Sprint 2 — Weeks 3–4 (16 SP)
+* [ ] **5 SP:** Build endpoints for publishing posts, likes, and comments (including protected image uploads).
+* [ ] **3 SP:** Implement follows, friend requests, and blocking (including removing existing follows & friendships).
+* [ ] **3 SP:** Build personal feeds & public gallery + PostgreSQL integration tests for visibility & image access.
+* [ ] **5 SP:** Build Vue frontend for main features (posts, feeds, social actions).
+
+### Sprint 3 — Weeks 5–6 (15 SP)
+* [ ] **3 SP:** Implement image review, user reporting, and auto-hide rules using TDD + PostgreSQL integration tests.
+* [ ] **5 SP:** Build admin panel with moderation endpoints, including banning users from the reported-posts queue. Bans come with security-stamp revalidation (`SecurityStampValidatorOptions.ValidationInterval` = 1 minute, plus `UpdateSecurityStampAsync` on ban) so a banned user's session ends promptly.
+* [ ] **3 SP:** Run manual UI, keyboard, DevTools, and Lighthouse a11y checks and fix issues.
+* [ ] **3 SP:** Deploy MVP to a test environment (container host, managed PostgreSQL, persistent disk storage for images) and verify the live build.
+* [ ] **1 SP:** Add demo seed data and write `README.md` with clear setup steps.
+
+### Backlog (After MVP)
+* **3 SP:** Filter public gallery by species or location.
+* **5 SP:** Multiple images per post.
+* **3 SP:** Add automated a11y tests (`axe-core` + Playwright).
+* **Role management UI** (promote/demote admins). Not needed for the MVP: admins are config-seeded.
