@@ -32,6 +32,12 @@ a {
   outline-offset: 2px;
 }
 
+/* Headings, <main> and alerts only receive focus programmatically (route changes, form
+   errors); they aren't controls, so don't draw a focus ring around them. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 .skip-link {
   position: absolute;
   left: -999rem;
@@ -72,14 +78,20 @@ a {
   color: var(--color-muted);
 }
 
-.field input {
+.field input,
+.field textarea {
   font: inherit;
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--color-border);
   border-radius: 4px;
 }
 
-.field input[aria-invalid='true'] {
+.field textarea {
+  resize: vertical;
+}
+
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
   border-color: var(--color-error);
   border-width: 2px;
 }

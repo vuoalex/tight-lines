@@ -26,7 +26,12 @@ async function onLogout() {
         <template v-if="auth.initialized">
           <template v-if="auth.user">
             <li v-if="auth.isAdmin"><RouterLink :to="{ name: 'admin' }">Admin</RouterLink></li>
-            <li class="nav__handle">@{{ auth.user.handle }}</li>
+            <li><RouterLink :to="{ name: 'settings' }">Settings</RouterLink></li>
+            <li>
+              <RouterLink :to="{ name: 'profile', params: { handle: auth.user.handle } }">
+                @{{ auth.user.handle }}
+              </RouterLink>
+            </li>
             <li>
               <button type="button" class="button button--ghost" @click="onLogout">
                 <LogOut :size="18" aria-hidden="true" />
@@ -80,9 +85,5 @@ async function onLogout() {
 
 .nav__links a[aria-current='page'] {
   font-weight: 700;
-}
-
-.nav__handle {
-  color: var(--color-muted);
 }
 </style>

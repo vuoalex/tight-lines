@@ -71,6 +71,11 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
+  /** Keeps the navbar in sync after the profile is saved, without another /me call. */
+  function setDisplayName(displayName: string) {
+    if (user.value) user.value = { ...user.value, displayName }
+  }
+
   return {
     user,
     initialized,
@@ -82,5 +87,6 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     clearSession,
+    setDisplayName,
   }
 })
