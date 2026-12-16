@@ -18,8 +18,9 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 1. **Guest:** Lands on Public Gallery (`/`) → views public posts and profiles → signs up or logs in when ready to interact.
 2. **Member:** Lands on Personal Feed (`/feed`) → can browse Public Gallery, visit profiles (follow, friend request, block), view posts (like, comment, report), or create/edit posts.
 3. **Publishing a post:**
+   * New posts default to the author's profile visibility. The author can choose a different audience.
    * No image, or image on a non-public post (`Private`, `Friends`, `Followers`) → published immediately according to visibility level.
-   * Image on a `Public` post → enters `Pending` approval → Admin approves (published publicly) or rejects.
+   * A photo on a `Public` post requires approval. Pending and rejected posts use the author's current profile audience, capped at Followers (including accepted friends). Approval releases the post publicly. See [04-posts §2](04-posts.md).
 4. **Admin:** Accesses Admin Panel (`/admin`) to approve/reject pending public images and review reported posts (dismiss, remove, or ban the author).
 
 ---
@@ -29,7 +30,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 | Layer | Technology | Responsibility |
 |---|---|---|
 | **Frontend** | Vue 3, Vite, TypeScript, Vue Router, Pinia, plain CSS, Lucide icons | Client-side routing, views, form validation, global auth state (`authStore`), route guards (`guestOnly`, `requiresAuth`, `requiresAdmin`). |
-| **Backend** | .NET 10, ASP.NET Core Minimal API, ASP.NET Core Identity | JSON endpoints, cookie-based auth, `Member` and `Admin` roles, request validation, protected image streaming. |
+| **Backend** | .NET 10, ASP.NET Core Minimal API, ASP.NET Core Identity | JSON and multipart endpoints, cookie-based auth, `Member` and `Admin` roles, request validation, protected image streaming. |
 | **Domain Logic** | `TightLines.Core` (no external dependencies) | Pure business rules built with TDD: post/profile visibility, block precedence, image review transitions, reporting & auto-hide limits. |
 | **Data & Storage** | EF Core (Code-First), PostgreSQL, local disk (Docker volume) | Relational persistence via `AppDbContext`. Uploaded images stored outside `wwwroot` and served only through visibility-checked endpoints. |
 | **Testing & CI** | xUnit, NSubstitute, PostgreSQL test DB in Docker, GitHub Actions | Unit tests for `Core`, PostgreSQL integration tests for `Web`, CI build + test on every push. |
@@ -56,11 +57,11 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 
 | Group | Endpoints | Responsibility |
 |---|---|---|
-| **Auth** | `POST /api/auth/register\|login\|logout`, `GET /api/auth/me` | Identity cookie auth, session handling, roles, and current user summary. |
+| **Auth** | `POST /api/auth/register\|login\|logout`, `GET /api/auth/me\|antiforgery` | Identity cookie auth, session handling, roles, current user summary and antiforgery tokens for uploads. |
 | **Profiles & Social** | `GET /api/profiles/{handle}` (response includes `id`), `PUT /api/profiles/me`, `POST, DELETE /api/follows\|blocks/{userId}`, `POST, PUT, DELETE /api/friends/{userId}` | Profile visibility checks, editing your own profile, follow/unfollow, friend requests (a request to someone who already has a pending request to you auto-accepts it), and blocking (removing existing follows/friendships). |
-| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `POST, GET, PUT, DELETE /api/posts/{id}` | Visibility-filtered EF Core queries matching `Core` rules; excludes `AutoHidden` and `Removed` posts. |
+| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `POST /api/posts`, `GET, PUT, DELETE /api/posts/{id}` | Create or edit a post with its optional photo in one multipart form. Visibility queries match Core rules and exclude `AutoHidden` and `Removed` posts. |
 | **Interactions & Reports** | `POST, DELETE /api/posts/{id}/like`, `POST /api/posts/{id}/comments\|reports` | Likes, comments, and user reporting. |
-| **Protected Images** | `POST, GET /api/posts/{id}/image` | Stores uploads outside `wwwroot`. `GET` verifies visibility, blocks, and `ImageReviewStatus` before streaming. |
+| **Protected Images** | `GET /api/posts/{id}/image`, `PUT, DELETE /api/profiles/me/avatar`, `GET /api/profiles/{handle}/avatar` | Store uploads outside `wwwroot`. Apply post access rules to catch photos. Avatars are public at all profile levels. Both image routes honor blocks. |
 | **Admin Moderation** | `GET /api/admin/images/pending`, `POST /api/admin/images/{postId}/approve\|reject`, `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve\|dismiss`, `POST /api/admin/users/{userId}/ban` | Admin-only moderation actions updating `ImageReviewStatus`, `ModerationStatus`, and `Reports.Status`, and banning users. |
 
 ---
@@ -74,7 +75,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 * **`Follows`:** `FollowerId` (PK, FK), `FolloweeId` (PK, FK), `CreatedAt`.
 * **`Friendships`:** `RequesterId` (PK, FK), `AddresseeId` (PK, FK), `Status` (enum), `CreatedAt`, `RespondedAt`. At most one row per pair: if `B` sends a request to `A` while `A → B` is pending, the existing row is accepted instead of a reverse row being created.
 * **`Blocks`:** `BlockerId` (PK, FK), `BlockedId` (PK, FK), `CreatedAt`.
-* **`Posts`:** `Id` (PK), `AuthorId` (FK), `Text`, `Visibility` (enum), `Species`, `Weight`, `Location`, `CatchDate`, `ImageKey`, `ImageAltText`, `ImageReviewStatus` (enum), `ModerationStatus` (enum), `CreatedAt`, `UpdatedAt`.
+* **`Posts`:** `Id` (PK), `AuthorId` (FK), `Text`, `Visibility` (enum), `Species`, `Weight`, `Location`, `CatchDate`, `ImageKey`, `ImageAltText`, `ImageReviewStatus` (enum), `ModerationStatus` (enum), `CreatedAt`, `UpdatedAt`, `Version` (concurrency token).
 * **`Comments`:** `Id` (PK), `PostId` (FK), `AuthorId` (FK), `Body`, `CreatedAt`.
 * **`Likes`:** `PostId` (PK, FK), `UserId` (PK, FK), `CreatedAt`.
 * **`Reports`:** `Id` (PK), `PostId` (FK), `ReporterId` (FK), `Reason`, `Status` (enum), `ReviewedById` (FK), `ReviewedAt`, `CreatedAt`. Unique index on (`PostId`, `ReporterId`): one report per user per post.
@@ -119,7 +120,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 
 ### Sprint 2 — Weeks 3–4 (16 SP)
 * [ ] **5 SP:** Build endpoints for publishing posts, likes, and comments (including protected image uploads).
-* [ ] **3 SP:** Implement follows, friend requests, and blocking (including removing existing follows & friendships).
+* [x] **3 SP:** Implement follows, friend requests, and blocking (including removing existing follows & friendships). See [03-social](03-social.md).
 * [ ] **3 SP:** Build personal feeds & public gallery + PostgreSQL integration tests for visibility & image access.
 * [ ] **5 SP:** Build Vue frontend for main features (posts, feeds, social actions).
 
