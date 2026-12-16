@@ -1,0 +1,29 @@
+using System.ComponentModel.DataAnnotations;
+using TightLines.Core.Enums;
+
+namespace TightLines.Web.Dtos;
+
+/// <summary>
+/// A user's profile as the viewer may see it. When <see cref="IsRestricted"/> is true,
+/// <see cref="Bio"/>, <see cref="CreatedAt"/> and <see cref="ProfileVisibility"/> are null.
+/// <see cref="ProfileVisibility"/> is only ever set for the owner.
+/// </summary>
+public sealed record ProfileResponse(
+    int Id,
+    string Handle,
+    string DisplayName,
+    bool IsOwner,
+    bool IsRestricted,
+    string? Bio,
+    DateTimeOffset? CreatedAt,
+    VisibilityLevel? ProfileVisibility);
+
+public sealed record UpdateProfileRequest(
+    [Required, StringLength(32, MinimumLength = 1)]
+    string DisplayName,
+
+    [StringLength(500)]
+    string? Bio,
+
+    [Required]
+    VisibilityLevel? ProfileVisibility);

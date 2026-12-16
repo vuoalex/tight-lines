@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
+
+// serialize enums as strings in JSON, and disallow integer values (e.g. 0 for Private)
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options
@@ -115,6 +120,7 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
+app.MapProfileEndpoints();
 
 app.Map("/api/{**catchall}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

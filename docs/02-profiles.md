@@ -121,18 +121,17 @@ public sealed record UpdateProfileRequest(
   * `GET /api/auth/me` returns the new `displayName` straight away, because it reads from the database.
 
 ### Integration tests (`tests/TightLines.Web.Tests/ProfileEndpointsTests.cs`)
+These test our own decisions and code, not behavior ASP.NET Core already guarantees (e.g. that `[StringLength]` works).
 1. **Own profile:** the owner gets the full response with `isOwner: true` and `profileVisibility`.
 2. **Public profile, other viewer:** a guest gets the full response without `profileVisibility`. Lookup is case-insensitive (`ALICE` finds `alice`).
 3. **Non-public profile, other viewer:** a `Private` / `Friends` / `Followers` profile gives a guest and a logged-in stranger `isRestricted: true` with `bio == null`.
 4. **Unknown handle** returns `404`.
 5. **`PUT` without login** returns `401`.
 6. **`PUT` validation:**
-   * a 33-character display name → `400` under `displayName`;
-   * a whitespace-only display name → `400` under `displayName`;
-   * a 501-character bio → `400` under `bio`;
-   * a missing `profileVisibility` → `400`;
-   * `"profileVisibility": 2` (a number) → `400`.
-7. **`PUT` success:** the response reflects the changes, a following `GET /api/profiles/{handle}` matches it, and `GET /api/auth/me` returns the new `displayName`.
+   * a 33-character display name → `400` under `displayName` (the 32-character cap is our decision);
+   * a missing `profileVisibility` → `400` under `profileVisibility` (guards the nullable-enum choice);
+   * `"profileVisibility": 2` (a number) → `400` (guards the string-only enum converter).
+7. **`PUT` trimming:** after saving `"  Trout Whisperer  "` with a bio of only spaces, a following `GET` shows the trimmed display name and `bio == null`.
 
 ---
 
