@@ -114,8 +114,8 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 * [x] **3 SP:** Finish project plan and documentation.
 * [x] **3 SP:** Set up GitHub repo, GitHub Actions, Docker Compose, and ASP.NET Core + Vue scaffolding.
 * [x] **1 SP:** Set up EF Core, `AppDbContext`, and ASP.NET Core Identity.
-* [ ] **3 SP:** Begin TDD for `TightLines.Core` and build unit tests.
-* [ ] **5 SP:** Build sign-up, login *(done in `01-auth`)*, and user profiles with visibility settings (including route-change focus management in `router.afterEach`).
+* [x] **3 SP:** Begin TDD for `TightLines.Core` and build unit tests *(visibility rules, `02-profiles`)*.
+* [x] **5 SP:** Build sign-up, login *(`01-auth`)*, and user profiles with visibility settings, including route-change focus management in `router.afterEach` *(`02-profiles`)*.
 
 ### Sprint 2 — Weeks 3–4 (16 SP)
 * [ ] **5 SP:** Build endpoints for publishing posts, likes, and comments (including protected image uploads).
