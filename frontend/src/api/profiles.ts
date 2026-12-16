@@ -1,4 +1,5 @@
 import { apiFetch } from './client'
+import type { Relationship } from './social'
 
 /** Mirrors `TightLines.Core.Enums.VisibilityLevel`, sent as names by the API. */
 export type VisibilityLevel = 'Private' | 'Friends' | 'Followers' | 'Public'
@@ -13,6 +14,7 @@ export interface Profile {
   bio: string | null
   createdAt: string | null
   profileVisibility: VisibilityLevel | null
+  relationship: Relationship | null
 }
 
 export interface UpdateProfilePayload {

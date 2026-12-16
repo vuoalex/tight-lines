@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, useTemplateRef } from 'vue'
 import { CircleAlert, Save } from 'lucide-vue-next'
 import FormField from '@/components/FormField.vue'
+import FriendRequests from '@/components/FriendRequests.vue'
+import BlockedUsers from '@/components/BlockedUsers.vue'
 import { getProfile, updateMyProfile, type VisibilityLevel } from '@/api/profiles'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useAuthStore } from '@/stores/auth'
@@ -19,7 +21,7 @@ const VISIBILITY_OPTIONS: { value: VisibilityLevel; label: string; description: 
   {
     value: 'Followers',
     label: 'Followers',
-    description: 'Your followers and friends.',
+    description: 'Your followers and friends. Any member can follow you without approval.',
   },
   {
     value: 'Friends',
@@ -29,11 +31,22 @@ const VISIBILITY_OPTIONS: { value: VisibilityLevel; label: string; description: 
   {
     value: 'Private',
     label: 'Private',
-    description: 'Only you.',
+    description:
+      'Only you can see your full profile. Existing followers stay. New people can’t follow you. Each post keeps its own visibility.',
   },
 ]
 
 const auth = useAuthStore()
+const requestsVersion = ref(0)
+const page = useTemplateRef('page')
+
+// The profile and request sections can expand after navigation to the blocked list.
+// Keep its heading in view until the user moves focus elsewhere.
+const observer = new ResizeObserver(() => {
+  const focused = document.activeElement
+  if (focused?.id === 'blocked-users') focused.scrollIntoView()
+})
+onUnmounted(() => observer.disconnect())
 
 const form = reactive({ displayName: '', bio: '', profileVisibility: 'Public' as VisibilityLevel })
 const loadState = ref<'loading' | 'ready' | 'error'>('loading')
@@ -51,6 +64,7 @@ const {
 } = useFormErrors()
 
 onMounted(async () => {
+  if (page.value) observer.observe(page.value)
   if (!auth.user) return
 
   try {
@@ -102,7 +116,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="page">
+  <div ref="page" class="page">
     <h1>Settings</h1>
 
     <section aria-labelledby="profile-settings-heading">
@@ -167,6 +181,10 @@ async function onSubmit() {
         <p role="status" class="status">{{ statusMessage }}</p>
       </form>
     </section>
+
+    <!-- A new block also removes pending requests in either direction. -->
+    <FriendRequests :key="requestsVersion" />
+    <BlockedUsers @blocked="requestsVersion++" />
   </div>
 </template>
 

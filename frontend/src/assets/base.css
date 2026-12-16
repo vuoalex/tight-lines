@@ -80,6 +80,7 @@ a {
 
 .field input,
 .field textarea {
+  min-width: 0;
   font: inherit;
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--color-border);
@@ -152,4 +153,62 @@ a {
 .button--ghost {
   background: transparent;
   color: var(--color-accent);
+}
+
+.button--danger {
+  border-color: var(--color-error);
+  background: var(--color-error);
+}
+
+.button--danger.button--ghost {
+  background: transparent;
+  color: var(--color-error);
+}
+
+.social-actions,
+.social-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.social-actions .button {
+  padding-inline: 0.75rem;
+}
+
+.social-section {
+  border-top: 1px solid var(--color-border);
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.social-section h2 {
+  scroll-margin-top: 1rem;
+}
+
+.social-section h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.375rem;
+}
+
+.social-empty {
+  color: var(--color-muted);
+  margin-top: 0;
+}
+
+.social-list {
+  list-style: none;
+  padding: 0;
+  margin-top: 0;
+}
+
+.social-list li {
+  justify-content: space-between;
+  padding-block: 0.625rem;
+}
+
+.social-list li + li {
+  border-top: 1px solid #d6dae0;
 }

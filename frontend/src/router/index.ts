@@ -90,7 +90,13 @@ router.afterEach((to, from) => {
 
   // On the first page load the browser already starts at the top; don't move focus.
   if (from === START_LOCATION) return
-  void nextTick(focusPageHeading)
+  void nextTick(() => {
+    if (to.name === 'settings' && to.hash === '#blocked-users') {
+      document.getElementById('blocked-users')?.focus()
+    } else {
+      focusPageHeading()
+    }
+  })
 })
 
 export default router
