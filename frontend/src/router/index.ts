@@ -1,16 +1,13 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { nextTick } from 'vue'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import { useAuthStore } from '@/stores/auth'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    /** Page name; rendered as `<title> – Tight Lines`. */
     title: string
-    /** Only for guests (login/register); signed-in users are sent home. */
     guestOnly?: boolean
-    /** Guests are sent to /login?redirect=… */
-    requiresAuth?: boolean
-    /** Implies requiresAuth; signed-in non-admins see /forbidden. */
+    requiresAuth?: boolean //Guests are sent to /login?redirect=...
     requiresAdmin?: boolean
   }
 }
@@ -18,7 +15,12 @@ declare module 'vue-router' {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', name: 'home', component: HomeView, meta: { title: 'Home' } },
+    {
+      path: '/',
+      name: 'home',
+      component: HomeView,
+      meta: { title: 'Home' },
+    },
     {
       path: '/login',
       name: 'login',
@@ -30,6 +32,18 @@ const router = createRouter({
       name: 'register',
       component: () => import('@/views/RegisterView.vue'),
       meta: { title: 'Create account', guestOnly: true },
+    },
+    {
+      path: '/u/:handle',
+      name: 'profile',
+      component: () => import('@/views/ProfileView.vue'),
+      meta: { title: 'Profile' },
+    },
+    {
+      path: '/settings',
+      name: 'settings',
+      component: () => import('@/views/SettingsView.vue'),
+      meta: { title: 'Settings', requiresAuth: true },
     },
     {
       path: '/admin',
@@ -63,8 +77,20 @@ router.beforeEach(async (to) => {
   }
 })
 
-router.afterEach((to) => {
+// Moves focus to the new page's <h1> (falling back to <main>)
+function focusPageHeading() {
+  const target = document.querySelector<HTMLElement>('main h1') ?? document.getElementById('main')
+  if (!target) return
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+  target.focus()
+}
+
+router.afterEach((to, from) => {
   document.title = `${to.meta.title} – Tight Lines`
+
+  // On the first page load the browser already starts at the top; don't move focus.
+  if (from === START_LOCATION) return
+  void nextTick(focusPageHeading)
 })
 
 export default router
