@@ -8,6 +8,10 @@ namespace TightLines.Web.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser, IdentityRole<int>, int>(options)
 {
+    public DbSet<Follow> Follows => Set<Follow>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<Block> Blocks => Set<Block>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Store enums by name ('Friends' instead of EF Core's default numeric value).
@@ -40,6 +44,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             user.Property(u => u.DisplayName).HasMaxLength(64).IsRequired();
             user.Property(u => u.Bio).HasMaxLength(500);
             user.Property(u => u.AvatarKey).HasMaxLength(256);
+        });
+
+        builder.Entity<Follow>(follow =>
+        {
+            follow.HasKey(f => new { f.FollowerId, f.FolloweeId });
+            follow.HasOne<AppUser>().WithMany().HasForeignKey(f => f.FollowerId);
+            follow.HasOne<AppUser>().WithMany().HasForeignKey(f => f.FolloweeId);
+            follow.ToTable(t => t.HasCheckConstraint("ck_follows_distinct_users", "follower_id <> followee_id"));
+        });
+
+        builder.Entity<Friendship>(friendship =>
+        {
+            friendship.HasKey(f => new { f.RequesterId, f.AddresseeId });
+            friendship.HasOne<AppUser>().WithMany().HasForeignKey(f => f.RequesterId);
+            friendship.HasOne<AppUser>().WithMany().HasForeignKey(f => f.AddresseeId);
+            friendship.ToTable(t => t.HasCheckConstraint("ck_friendships_distinct_users", "requester_id <> addressee_id"));
+        });
+
+        builder.Entity<Block>(block =>
+        {
+            block.HasKey(b => new { b.BlockerId, b.BlockedId });
+            block.HasOne<AppUser>().WithMany().HasForeignKey(b => b.BlockerId);
+            block.HasOne<AppUser>().WithMany().HasForeignKey(b => b.BlockedId);
+            block.ToTable(t => t.HasCheckConstraint("ck_blocks_distinct_users", "blocker_id <> blocked_id"));
         });
     }
 }

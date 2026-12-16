@@ -51,6 +51,7 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal(handle, profile.GetProperty("displayName").GetString());
         Assert.True(profile.GetProperty("id").GetInt32() > 0);
         Assert.True(profile.GetProperty("isOwner").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("relationship").ValueKind);
         Assert.False(profile.GetProperty("isRestricted").GetBoolean());
         Assert.Equal("Public", profile.GetProperty("profileVisibility").GetString());
         Assert.NotEqual(JsonValueKind.Null, profile.GetProperty("createdAt").ValueKind);
@@ -68,6 +69,7 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal(handle, profile.GetProperty("handle").GetString());
         Assert.Equal("Pike Hunter", profile.GetProperty("displayName").GetString());
         Assert.Equal("Lures only.", profile.GetProperty("bio").GetString());
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("relationship").ValueKind);
         Assert.False(profile.GetProperty("isOwner").GetBoolean());
         Assert.False(profile.GetProperty("isRestricted").GetBoolean());
         Assert.Equal(JsonValueKind.Null, profile.GetProperty("profileVisibility").ValueKind);

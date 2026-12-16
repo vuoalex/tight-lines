@@ -1,7 +1,10 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using TightLines.Core.Social;
 using TightLines.Core.Visibility;
+using TightLines.Web.Data;
 using TightLines.Web.Data.Entities;
 using TightLines.Web.Dtos;
 
@@ -22,22 +25,50 @@ public static class ProfileEndpoints
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> GetProfile(
         string handle,
         ClaimsPrincipal principal,
-        UserManager<AppUser> userManager)
+        UserManager<AppUser> userManager,
+        AppDbContext db,
+        CancellationToken ct)
     {
-        var owner = await userManager.FindByNameAsync(handle);
-        if (owner is null)
+        var viewerId = GetViewerId(principal, userManager);
+        var normalized = userManager.NormalizeName(handle);
+        var owners = db.Users.AsNoTracking().Where(u => u.NormalizedUserName == normalized);
+        if (viewerId is not int id)
+        {
+            var profile = await owners.SingleOrDefaultAsync(ct);
+            return profile is null ? ProfileNotFound() : TypedResults.Ok(ToResponse(profile, ViewerRelation.Guest));
+        }
+
+        // Read visibility, blocks and relationships in one database snapshot.
+        var blocked = db.BlockedInEitherDirection(id);
+        var result = await owners.Where(u => !blocked.Contains(u.Id))
+            .Select(u => new
+            {
+                Owner = u,
+                Following = db.Follows.Any(f => f.FollowerId == id && f.FolloweeId == u.Id),
+                Friendship = db.Friendships
+                    .Where(f => (f.RequesterId == id && f.AddresseeId == u.Id)
+                        || (f.RequesterId == u.Id && f.AddresseeId == id))
+                    .Select(f => new { f.Status, f.RequesterId })
+                    .FirstOrDefault()
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (result is null)
         {
             return ProfileNotFound();
         }
 
-        var viewer = await ResolveViewerAsync(GetViewerId(principal, userManager), owner.Id);
-
-        if (viewer.IsBlocked)
+        if (result.Owner.Id == id)
         {
-            return ProfileNotFound();
+            return TypedResults.Ok(ToResponse(result.Owner, ViewerRelation.Owner));
         }
 
-        return TypedResults.Ok(ToResponse(owner, viewer));
+        var state = FriendshipRules.GetState(result.Friendship?.Status, result.Friendship?.RequesterId == id);
+        var viewer = new ViewerRelation(false, state == FriendshipState.Friends, result.Following, false);
+        var canFollow = FollowRules.Decide(result.Owner.ProfileVisibility, result.Following, isBlocked: false)
+            == FollowDecision.Follow;
+        var relationship = new ProfileRelationship(result.Following, canFollow, state);
+        return TypedResults.Ok(ToResponse(result.Owner, viewer, relationship));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ValidationProblem, UnauthorizedHttpResult>> UpdateMyProfile(
@@ -73,27 +104,24 @@ public static class ProfileEndpoints
         return TypedResults.Ok(ToResponse(user, ViewerRelation.Owner));
     }
 
-    private static Task<ViewerRelation> ResolveViewerAsync(int? viewerId, int ownerId) =>
-        Task.FromResult(viewerId == ownerId ? ViewerRelation.Owner : ViewerRelation.Guest);
-
     private static int? GetViewerId(ClaimsPrincipal principal, UserManager<AppUser> userManager) =>
         int.TryParse(userManager.GetUserId(principal), out var id) ? id : null;
 
-    private static ProfileResponse ToResponse(AppUser user, ViewerRelation viewer)
+    private static ProfileResponse ToResponse(AppUser user, ViewerRelation viewer, ProfileRelationship? relationship = null)
     {
         if (!VisibilityRules.CanView(user.ProfileVisibility, viewer))
         {
             return new ProfileResponse(
                 user.Id, user.UserName!, user.DisplayName,
                 IsOwner: false, IsRestricted: true,
-                Bio: null, CreatedAt: null, ProfileVisibility: null);
+                Bio: null, CreatedAt: null, ProfileVisibility: null, Relationship: relationship);
         }
 
         return new ProfileResponse(
             user.Id, user.UserName!, user.DisplayName,
             IsOwner: viewer.IsOwner, IsRestricted: false,
             user.Bio, user.CreatedAt,
-            ProfileVisibility: viewer.IsOwner ? user.ProfileVisibility : null);
+            ProfileVisibility: viewer.IsOwner ? user.ProfileVisibility : null, Relationship: relationship);
     }
 
     private static ProblemHttpResult ProfileNotFound() =>

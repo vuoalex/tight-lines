@@ -121,6 +121,7 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapProfileEndpoints();
+app.MapSocialEndpoints();
 
 app.Map("/api/{**catchall}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using TightLines.Core.Enums;
+using TightLines.Core.Social;
 
 namespace TightLines.Web.Dtos;
 
@@ -16,7 +17,10 @@ public sealed record ProfileResponse(
     bool IsRestricted,
     string? Bio,
     DateTimeOffset? CreatedAt,
-    VisibilityLevel? ProfileVisibility);
+    VisibilityLevel? ProfileVisibility,
+    ProfileRelationship? Relationship);
+
+public sealed record ProfileRelationship(bool IsFollowing, bool CanFollow, FriendshipState FriendshipState);
 
 public sealed record UpdateProfileRequest(
     [Required, StringLength(32, MinimumLength = 1)]
