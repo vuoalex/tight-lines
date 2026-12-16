@@ -112,7 +112,7 @@ public sealed record UpdateProfileRequest(
      * In Sprint 1 it only detects `IsOwner`.
      * Sprint 2 extends it with follows, friendships and blocks. If `IsBlocked`, the endpoint returns `404`, hiding that the profile exists.
   3. If `VisibilityRules.CanView(user.ProfileVisibility, viewer)` is true, return the **full** response: `bio`, `createdAt`, plus `profileVisibility` for the owner.
-  4. Otherwise return the **restricted** response: `id`, `handle`, `displayName`, `isRestricted: true`, with the other fields null. This is what lets people follow or send friend requests to a private profile in Sprint 2.
+  4. Otherwise return the **restricted** response: `id`, `handle`, `displayName`, `isRestricted: true`, with the other fields null. In [Sprint 2](03-social.md), Private profiles keep existing followers and allow friend requests, but prevent new follows.
   * In Sprint 1, `Friends` and `Followers` profiles therefore look restricted to everyone except the owner. This is expected.
 * **`PUT /api/profiles/me`:**
   1. `RequireAuthorization()`. Load the current user with `GetUserAsync(principal)`. If the user no longer exists, return `401`.
