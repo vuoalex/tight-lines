@@ -66,9 +66,9 @@ These are already in `Program.cs`; keep them unchanged:
 Runs at startup, after migrations, in **every** environment. It is idempotent:
 1. Make sure the roles `"Member"` and `"Admin"` exist.
 2. If **both** `Seed:AdminEmail` and `Seed:AdminPassword` are set:
-   1. Find that user by email.
-   2. If the user doesn't exist, create it. Use the handle from `Seed:AdminHandle`, or `admin` if that's unset, and set `DisplayName` to the handle.
-   3. Make sure the user has the `Member` and `Admin` roles.
+   1. Look up the configured email. Leave any existing account unchanged, including its password and roles. Log a warning if it lacks the `Admin` role. A matching email alone does not establish account ownership.
+   2. For a new account, use the handle from `Seed:AdminHandle`, or `admin` if that's unset, and set `DisplayName` to the handle.
+   3. Create the account and assign both `Member` and `Admin` in one transaction. If Identity rejects either operation, log a warning and roll back the transaction.
 3. If either value is missing, skip the admin step silently.
 4. Never log the password.
 
@@ -326,6 +326,8 @@ Use unique handles and emails per test (e.g. a GUID suffix), because the test da
 4. **Lockout stays generic:** after 5 wrong passwords, the correct password still returns `401` (not `423`, not `200`).
 5. **Role guard:** `GET /api/admin/ping` returns `401` for a guest, `403` for a Member, and `204` for an admin. Seed the admin through config in the factory, or add the role to a test user with `UserManager`.
 6. **Logout:** `POST /logout` returns `204`, and a following `GET /me` returns `401`. `POST /logout` with no cookie also returns `204`.
+
+Startup seeding integration tests (`IdentitySeederTests.cs`) verify that a new admin receives both roles, repeated startup preserves credentials, and a matching email never promotes a member. Missing or invalid credentials, a taken handle, and failed role assignment must leave no new account behind.
 
 ### Build gates
 * `dotnet build` and `dotnet test TightLines.slnx` pass (Postgres up).

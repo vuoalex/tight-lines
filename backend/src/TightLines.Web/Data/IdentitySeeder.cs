@@ -5,8 +5,7 @@ using TightLines.Web.Data.Entities;
 namespace TightLines.Web.Data;
 
 /// <summary>
-/// Idempotent startup seed: ensures the roles exist and, when <c>Seed:AdminEmail</c> and
-/// <c>Seed:AdminPassword</c> are both configured, ensures that admin account exists with both roles.
+/// Ensures the roles exist and optionally creates a new admin. Never promotes existing users.
 /// </summary>
 public static class IdentitySeeder
 {
@@ -20,9 +19,10 @@ public static class IdentitySeeder
         {
             await EnsureRolesAsync(provider.GetRequiredService<RoleManager<IdentityRole<int>>>(), logger);
             await EnsureAdminAsync(
+                provider.GetRequiredService<AppDbContext>(),
                 provider.GetRequiredService<UserManager<AppUser>>(),
                 provider.GetRequiredService<IConfiguration>(),
-                logger);
+                logger, ct);
         }
         catch (NpgsqlException ex)
         {
@@ -50,7 +50,8 @@ public static class IdentitySeeder
         }
     }
 
-    private static async Task EnsureAdminAsync(UserManager<AppUser> userManager, IConfiguration config, ILogger logger)
+    private static async Task EnsureAdminAsync(
+        AppDbContext db, UserManager<AppUser> userManager, IConfiguration config, ILogger logger, CancellationToken ct)
     {
         var email = config["Seed:AdminEmail"];
         var password = config["Seed:AdminPassword"];
@@ -60,29 +61,38 @@ public static class IdentitySeeder
             return;
         }
 
-        var user = await userManager.FindByEmailAsync(email);
-        if (user is null)
+        // A matching email alone does not establish ownership of an existing account.
+        var existing = await userManager.FindByEmailAsync(email);
+        if (existing is not null)
         {
-            var handle = config["Seed:AdminHandle"] is { Length: > 0 } configured ? configured : "admin";
-            user = new AppUser { UserName = handle, Email = email, DisplayName = handle };
-
-            var created = await userManager.CreateAsync(user, password);
-            if (!created.Succeeded)
+            if (!await userManager.IsInRoleAsync(existing, AppRoles.Admin))
             {
-                logger.LogWarning("Admin seed skipped: could not create the admin user: {Errors}", Describe(created));
-                return;
+                logger.LogWarning("Admin seed skipped: the configured email belongs to an existing non-admin account.");
             }
-
-            logger.LogInformation("Created seeded admin user {Handle}.", handle);
+            return;
         }
 
-        foreach (var role in AppRoles.All)
+        var handle = config["Seed:AdminHandle"] is { Length: > 0 } configured ? configured : "admin";
+        var user = new AppUser { UserName = handle, Email = email, DisplayName = handle };
+
+        // Identity saves each operation separately. Disposing without a commit rolls back both.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var created = await userManager.CreateAsync(user, password);
+        if (!created.Succeeded)
         {
-            if (!await userManager.IsInRoleAsync(user, role))
-            {
-                await userManager.AddToRoleAsync(user, role);
-            }
+            logger.LogWarning("Admin seed skipped: could not create the admin user: {Errors}", Describe(created));
+            return;
         }
+
+        var assigned = await userManager.AddToRolesAsync(user, [AppRoles.Member, AppRoles.Admin]);
+        if (!assigned.Succeeded)
+        {
+            logger.LogWarning("Admin seed skipped: could not assign roles: {Errors}", Describe(assigned));
+            return;
+        }
+
+        await transaction.CommitAsync(ct);
+        logger.LogInformation("Created seeded admin user {Handle}.", handle);
     }
 
     private static string Describe(IdentityResult result) =>
