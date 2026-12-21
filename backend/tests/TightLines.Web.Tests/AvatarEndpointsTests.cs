@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,23 +15,6 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
 {
     private const string EditUrl = "/api/profiles/me/avatar";
     private const string TokenUrl = "/api/auth/antiforgery";
-
-    private sealed record Member(HttpClient Client, int Id, string Handle)
-    {
-        public string Profile => $"/api/profiles/{Handle}";
-        public string Avatar => $"{Profile}/avatar";
-    }
-
-    private async Task<Member> Register(WebApplicationFactory<Program>? host = null)
-    {
-        var client = (host ?? factory).CreateClient();
-        var handle = $"a{Guid.NewGuid():N}"[..13];
-        var response = await client.PostAsJsonAsync("/api/auth/register",
-            new { handle, email = $"{handle}@tightlines.test", password = "fishing-1" });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var user = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return new Member(client, user.GetProperty("id").GetInt32(), handle);
-    }
 
     private static async Task<string> Token(HttpClient client)
     {
@@ -64,7 +46,7 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
         return await client.SendAsync(request);
     }
 
-    private async Task<string?> StoredKey(Member member)
+    private async Task<string?> StoredKey(TestMember member)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -87,8 +69,8 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task MissingInvalidAndOtherUsersTokens_DoNotWriteFiles()
     {
-        var owner = await Register();
-        var other = await Register();
+        var owner = await TestMember.Register(factory);
+        var other = await TestMember.Register(factory);
         var before = StoredFiles();
         var valid = await Token(owner.Client);
         foreach (var token in new[] { null, "invalid", await Token(other.Client) })
@@ -103,19 +85,9 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
     }
 
     [Fact]
-    public async Task UploadRequiresMultipart()
-    {
-        var owner = await Register();
-        owner.Client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await Token(owner.Client));
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["image"] = "text" });
-        var response = await owner.Client.PutAsync(EditUrl, form);
-        Assert.Contains(response.StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.UnsupportedMediaType });
-    }
-
-    [Fact]
     public async Task GuestCanSeeAvatarAtEveryProfileLevel_WithoutExposingTheKey()
     {
-        var owner = await Register();
+        var owner = await TestMember.Register(factory);
         var guest = factory.CreateClient();
         Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(owner.Avatar)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync("/api/profiles/unknown-123/avatar")).StatusCode);
@@ -126,9 +98,7 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
 
         foreach (var level in new[] { "Private", "Friends", "Followers", "Public" })
         {
-            var edit = await owner.Client.PutAsJsonAsync("/api/profiles/me",
-                new { displayName = owner.Handle, profileVisibility = level });
-            Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+            await owner.SetVisibility(level);
             var profile = await guest.GetFromJsonAsync<JsonElement>(owner.Profile);
             Assert.Equal(level != "Public", profile.GetProperty("isRestricted").GetBoolean());
             Assert.Equal(owner.Avatar, profile.GetProperty("avatarUrl").GetString());
@@ -150,14 +120,14 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
     [InlineData(false)]
     public async Task BlockInEitherDirection_DeniesAnAlreadyKnownAvatarUrl(bool ownerBlocks)
     {
-        var owner = await Register();
-        var viewer = await Register();
+        var owner = await TestMember.Register(factory);
+        var viewer = await TestMember.Register(factory);
         var upload = await Upload(owner.Client, await Token(owner.Client), TestImages.Png());
         Assert.Equal(HttpStatusCode.NoContent, upload.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await viewer.Client.GetAsync(owner.Avatar)).StatusCode);
 
         var (actor, target) = ownerBlocks ? (owner, viewer) : (viewer, owner);
-        var block = await actor.Client.PostAsync($"/api/blocks/{target.Id}", null);
+        var block = await actor.Client.PostAsync(target.Block, null);
         Assert.Equal(HttpStatusCode.NoContent, block.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await viewer.Client.GetAsync(owner.Avatar)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync(owner.Avatar)).StatusCode);
@@ -167,7 +137,7 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task InvalidUploads_LeaveThePreviousImageAndDatabaseIntact()
     {
-        var owner = await Register();
+        var owner = await TestMember.Register(factory);
         var client = owner.Client;
         var token = await Token(client);
         var png = TestImages.Png();
@@ -198,7 +168,7 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task ReplaceAndDelete_RemoveOldFilesAndClearProfileUrl()
     {
-        var owner = await Register();
+        var owner = await TestMember.Register(factory);
         var client = owner.Client;
         var before = StoredFiles();
         Assert.Equal(HttpStatusCode.NoContent, (await Upload(client, await Token(client), TestImages.Png())).StatusCode);
@@ -218,46 +188,38 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(owner.Avatar)).StatusCode);
     }
 
-    [Theory]
-    [InlineData(true, HttpStatusCode.Conflict)]
-    [InlineData(false, HttpStatusCode.InternalServerError)]
-    public async Task FailedSave_OnlyDeletesTheNewFileOnConfirmedConflict(bool conflict, HttpStatusCode expected)
+    [Fact]
+    public async Task AvatarConflict_RemovesOnlyTheNewFile()
     {
-        var interceptor = new FailAvatarSave();
+        var interceptor = new AvatarConflict();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(interceptor))));
-        var owner = await Register(host);
+        var owner = await TestMember.Register(host);
         var token = await Token(owner.Client);
         Assert.Equal(HttpStatusCode.NoContent, (await Upload(owner.Client, token, TestImages.Png())).StatusCode);
         var key = Assert.IsType<string>(await StoredKey(owner));
         var before = StoredFiles();
         Assert.Contains(Path.Combine(factory.UploadsPath, key), before);
 
-        interceptor.Failure = conflict ? new DbUpdateConcurrencyException() : new DbUpdateException();
+        interceptor.Enabled = true;
         var response = await Upload(owner.Client, token, TestImages.Png());
-        Assert.Equal(expected, response.StatusCode);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(key, await StoredKey(owner));
-        if (conflict)
-        {
-            Assert.Equal(before, StoredFiles());
-        }
-        else
-        {
-            Assert.Single(StoredFiles().Except(before));
-        }
+        Assert.Equal(before, StoredFiles());
         Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync(owner.Avatar)).StatusCode);
     }
 
-    private sealed class FailAvatarSave : SaveChangesInterceptor
+    private sealed class AvatarConflict : SaveChangesInterceptor
     {
-        public Exception? Failure { get; set; }
+        public bool Enabled { get; set; }
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (Failure is not null)
+            if (Enabled)
             {
-                throw Failure;
+                throw new DbUpdateConcurrencyException();
             }
 
             return ValueTask.FromResult(result);

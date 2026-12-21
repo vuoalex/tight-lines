@@ -15,35 +15,7 @@ namespace TightLines.Web.Tests;
 [Collection(WebCollection.Name)]
 public class SocialEndpointsTests(TightLinesWebFactory factory)
 {
-    private sealed record Member(HttpClient Client, int Id, string Handle)
-    {
-        public string Profile => $"/api/profiles/{Handle}";
-        public string Follow => $"/api/follows/{Id}";
-        public string Friend => $"/api/friends/{Id}";
-        public string Block => $"/api/blocks/{Id}";
-
-        public async Task SetVisibility(string level)
-        {
-            var response = await Client.PutAsJsonAsync("/api/profiles/me",
-                new { displayName = Handle, bio = "Catch log", profileVisibility = level });
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var profile = await response.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.Equal(JsonValueKind.Null, profile.GetProperty("relationship").ValueKind);
-        }
-    }
-
-    private async Task<Member> Register(WebApplicationFactory<Program>? host = null)
-    {
-        var client = (host ?? factory).CreateClient();
-        var handle = $"s{Guid.NewGuid():N}"[..13];
-        var response = await client.PostAsJsonAsync("/api/auth/register",
-            new { handle, email = $"{handle}@tightlines.test", password = "fishing-1" });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var user = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return new Member(client, user.GetProperty("id").GetInt32(), handle);
-    }
-
-    private static async Task AssertProfile(Member viewer, Member owner, bool restricted = false,
+    private static async Task AssertProfile(TestMember viewer, TestMember owner, bool restricted = false,
         bool following = false, bool canFollow = true, string state = "None")
     {
         var profile = await viewer.Client.GetFromJsonAsync<JsonElement>(owner.Profile);
@@ -61,7 +33,7 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal(state, relation.GetProperty("friendshipState").GetString());
     }
 
-    private static void AssertUsers(JsonElement list, params Member[] expected)
+    private static void AssertUsers(JsonElement list, params TestMember[] expected)
     {
         Assert.Equal(expected.Length, list.GetArrayLength());
         for (var i = 0; i < expected.Length; i++)
@@ -74,7 +46,7 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
         }
     }
 
-    private static async Task AssertRequests(Member member, Member[] incoming, Member[] outgoing)
+    private static async Task AssertRequests(TestMember member, TestMember[] incoming, TestMember[] outgoing)
     {
         var requests = await member.Client.GetFromJsonAsync<JsonElement>("/api/friends/requests");
         AssertUsers(requests.GetProperty("incoming"), incoming);
@@ -116,8 +88,8 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task Follows_AreDirectional_AndPrivateRetainsOnlyExistingFollowers()
     {
-        var alice = await Register();
-        var bob = await Register();
+        var alice = await TestMember.Register(factory);
+        var bob = await TestMember.Register(factory);
         await alice.SetVisibility("Followers");
         await bob.SetVisibility("Followers");
 
@@ -146,8 +118,8 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     [InlineData(false)]
     public async Task Friendship_AcceptOrCrossedRequest_ChangesAccessAndProtectsAgainstStaleCancel(bool crossed)
     {
-        var alice = await Register();
-        var bob = await Register();
+        var alice = await TestMember.Register(factory);
+        var bob = await TestMember.Register(factory);
         await alice.SetVisibility("Friends");
         await bob.SetVisibility("Followers");
         await Expect(alice.Client.PostAsync(bob.Friend, null));
@@ -183,9 +155,9 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task PendingRequests_RespectDirectionAndSupportPrivateProfiles()
     {
-        var alice = await Register();
-        var bob = await Register();
-        var charlie = await Register();
+        var alice = await TestMember.Register(factory);
+        var bob = await TestMember.Register(factory);
+        var charlie = await TestMember.Register(factory);
         await alice.SetVisibility("Private");
         await Expect(bob.Client.PostAsync(alice.Friend, null));
         await Expect(charlie.Client.PostAsync(alice.Friend, null));
@@ -204,9 +176,9 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     [InlineData(false)]
     public async Task Block_CleansUpBothDirections_AndUnblockRemovesOnlyOwnBlock(bool accepted)
     {
-        var alice = await Register();
-        var bob = await Register();
-        var charlie = await Register();
+        var alice = await TestMember.Register(factory);
+        var bob = await TestMember.Register(factory);
+        var charlie = await TestMember.Register(factory);
         await Expect(alice.Client.PostAsync(bob.Follow, null));
         await Expect(bob.Client.PostAsync(alice.Follow, null));
         await Expect(charlie.Client.PostAsync(alice.Follow, null));
@@ -251,9 +223,9 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task SettingsLists_BreakTimestampTiesByUserId()
     {
-        var alice = await Register();
-        var bob = await Register();
-        var charlie = await Register();
+        var alice = await TestMember.Register(factory);
+        var bob = await TestMember.Register(factory);
+        var charlie = await TestMember.Register(factory);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var createdAt = DateTimeOffset.UtcNow;
@@ -272,7 +244,7 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task InvalidInput_SelfActionsAndMissingTargets_AreRejected()
     {
-        var user = await Register();
+        var user = await TestMember.Register(factory);
         var client = user.Client;
         await Expect(client.PostAsync(user.Follow, null), HttpStatusCode.BadRequest);
         await Expect(client.PostAsync(user.Friend, null), HttpStatusCode.BadRequest);
@@ -287,7 +259,7 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
         await Expect(client.PostAsync("/api/friends/2147483647", null), HttpStatusCode.NotFound);
         await Expect(client.PostAsync("/api/blocks/2147483647", null), HttpStatusCode.NotFound);
         await Expect(client.PostAsJsonAsync("/api/blocks", new { }), HttpStatusCode.BadRequest);
-        var other = await Register();
+        var other = await TestMember.Register(factory);
         await Expect(client.DeleteAsync(other.Friend), HttpStatusCode.BadRequest);
         await Expect(client.DeleteAsync(other.Friend + "?action=accept"), HttpStatusCode.BadRequest);
     }
@@ -301,8 +273,8 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     {
         var pause = new PauseRelationshipInsert();
         await using var host = WithPausedInsert(pause);
-        var alice = await Register(host);
-        var bob = await Register(host);
+        var alice = await TestMember.Register(host);
+        var bob = await TestMember.Register(host);
 
         var follow = alice.Client.PostAsync(bob.Follow, null);
         try
@@ -326,8 +298,8 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     {
         var pause = new PauseRelationshipInsert();
         await using var host = WithPausedInsert(pause);
-        var alice = await Register(host);
-        var bob = await Register(host);
+        var alice = await TestMember.Register(host);
+        var bob = await TestMember.Register(host);
 
         // Alice has checked for blocks. Let Bob's independent request commit before her insert.
         var write = alice.Client.PostAsync($"/api/{route}/{bob.Id}", null);

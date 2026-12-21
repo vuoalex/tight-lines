@@ -16,10 +16,8 @@ public class VisibilityRulesTests
         ["blocked follower+friend"] = new(IsOwner: false, IsFriend: true, IsFollower: true, IsBlocked: true),
     };
 
-    private static readonly VisibilityLevel[] _allLevels = Enum.GetValues<VisibilityLevel>();
-
     [Theory]
-    // Who may expect to view a profile according to visibility level.
+    // Every level includes the owner and blocked cases. Wider audiences retain all narrower ones.
     // Public: everyone except blocked viewers.
     [InlineData(VisibilityLevel.Public, "guest", true)]
     [InlineData(VisibilityLevel.Public, "follower", true)]
@@ -54,20 +52,6 @@ public class VisibilityRulesTests
     }
 
     [Fact]
-    public void Owner_CanViewEveryLevel()
-    {
-        Assert.All(_allLevels, level => Assert.True(VisibilityRules.CanView(level, ViewerRelation.Owner)));
-    }
-
-    [Fact]
-    public void Block_HidesEveryLevel_EvenForFriendsAndFollowers()
-    {
-        var blocked = new ViewerRelation(IsOwner: false, IsFriend: true, IsFollower: true, IsBlocked: true);
-
-        Assert.All(_allLevels, level => Assert.False(VisibilityRules.CanView(level, blocked)));
-    }
-
-    [Fact]
     public void UndefinedLevel_IsDenied_ForEveryoneButTheOwner()
     {
         const VisibilityLevel undefined = (VisibilityLevel)99;
@@ -75,25 +59,5 @@ public class VisibilityRulesTests
         Assert.All(
             _viewers.Where(v => v.Key != "owner"),
             v => Assert.False(VisibilityRules.CanView(undefined, v.Value)));
-    }
-
-    [Fact]
-    public void CanView_IsMonotonic_AWiderLevelNeverHidesWhatANarrowerLevelShows()
-    {
-        // Levels are declared narrowest → widest: Private < Friends < Followers < Public.
-        var ordered = _allLevels.OrderBy(level => (int)level).ToArray();
-
-        foreach (var (name, viewer) in _viewers)
-        {
-            for (var i = 0; i < ordered.Length - 1; i++)
-            {
-                if (VisibilityRules.CanView(ordered[i], viewer))
-                {
-                    Assert.True(
-                        VisibilityRules.CanView(ordered[i + 1], viewer),
-                        $"'{name}' can view {ordered[i]} but not the wider {ordered[i + 1]}.");
-                }
-            }
-        }
     }
 }

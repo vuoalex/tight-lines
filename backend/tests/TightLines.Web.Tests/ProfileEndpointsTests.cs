@@ -8,19 +8,6 @@ namespace TightLines.Web.Tests;
 [Collection(WebCollection.Name)]
 public class ProfileEndpointsTests(TightLinesWebFactory factory)
 {
-    private const string ValidPassword = "fishing-1";
-
-    private async Task<(HttpClient Client, string Handle)> RegisterNewUserAsync()
-    {
-        var client = factory.CreateClient();
-        var id = Guid.NewGuid().ToString("N")[..12];
-        var handle = $"p{id}";
-        var response = await client.PostAsJsonAsync(
-            "/api/auth/register", new { handle, email = $"{handle}@tightlines.test", password = ValidPassword });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (client, handle);
-    }
-
     private static Task<HttpResponseMessage> PutProfileAsync(HttpClient client, object body) =>
         client.PutAsJsonAsync("/api/profiles/me", body);
 
@@ -43,7 +30,7 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task GetOwnProfile_ReturnsFullOwnerView()
     {
-        var (client, handle) = await RegisterNewUserAsync();
+        var (client, _, handle) = await TestMember.Register(factory);
 
         var profile = await GetProfileJsonAsync(client, handle);
 
@@ -60,7 +47,7 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task GetPublicProfile_AsGuest_ReturnsFullView_WithoutOwnerFields_CaseInsensitive()
     {
-        var (owner, handle) = await RegisterNewUserAsync();
+        var (owner, _, handle) = await TestMember.Register(factory);
         Assert.Equal(HttpStatusCode.OK, (await PutProfileAsync(owner,
             new { displayName = "Pike Hunter", bio = "Lures only.", profileVisibility = "Public" })).StatusCode);
 
@@ -81,10 +68,10 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
     [InlineData("Followers")]
     public async Task GetNonPublicProfile_AsGuestOrStranger_ReturnsRestrictedView(string visibility)
     {
-        var (owner, handle) = await RegisterNewUserAsync();
+        var (owner, _, handle) = await TestMember.Register(factory);
         Assert.Equal(HttpStatusCode.OK, (await PutProfileAsync(owner,
             new { displayName = "Quiet Angler", bio = "Secret spots.", profileVisibility = visibility })).StatusCode);
-        var (stranger, _) = await RegisterNewUserAsync();
+        var (stranger, _, _) = await TestMember.Register(factory);
 
         foreach (var viewer in new[] { factory.CreateClient(), stranger })
         {
@@ -174,7 +161,7 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
     [MemberData(nameof(InvalidUpdates))]
     public async Task PutMe_InvalidInput_Returns400(string json, string? expectedErrorKey)
     {
-        var (client, _) = await RegisterNewUserAsync();
+        var (client, _, _) = await TestMember.Register(factory);
 
         var response = await PutRawProfileAsync(client, json);
 
@@ -189,7 +176,7 @@ public class ProfileEndpointsTests(TightLinesWebFactory factory)
     [Fact]
     public async Task PutMe_TrimsDisplayName_AndStoresBlankBioAsNull()
     {
-        var (client, handle) = await RegisterNewUserAsync();
+        var (client, _, handle) = await TestMember.Register(factory);
 
         var response = await PutProfileAsync(client,
             new { displayName = "  Trout Whisperer  ", bio = "   ", profileVisibility = "Public" });

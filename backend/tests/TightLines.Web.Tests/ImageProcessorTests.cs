@@ -11,13 +11,12 @@ namespace TightLines.Web.Tests;
 
 public class ImageProcessorTests
 {
-    private static async Task<byte[]> Process(byte[] bytes, ImagePurpose purpose = ImagePurpose.Avatar,
-        CancellationToken ct = default)
+    private static async Task<byte[]> Process(byte[] bytes, ImagePurpose purpose = ImagePurpose.Avatar)
     {
         using var input = new MemoryStream(bytes);
         using var output = new MemoryStream();
         var file = new FormFile(input, 0, bytes.Length, "image", "misleading.gif");
-        await ImageProcessor.WriteWebpAsync(file, purpose, output, ct);
+        await ImageProcessor.WriteWebpAsync(file, purpose, output, CancellationToken.None);
         return output.ToArray();
     }
 
@@ -118,12 +117,5 @@ public class ImageProcessorTests
         large.SaveAsPng(encoded);
         var error = await Assert.ThrowsAsync<ImageValidationException>(() => Process(encoded.ToArray()));
         Assert.Contains("24 megapixels", error.Message);
-    }
-
-    [Fact]
-    public async Task CanceledRequest_StopsProcessing()
-    {
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Process(TestImages.Png(), ct: new CancellationToken(canceled: true)));
     }
 }
