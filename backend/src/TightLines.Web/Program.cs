@@ -150,6 +150,7 @@ app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapProfileEndpoints();
 app.MapSocialEndpoints();
+app.MapPostEndpoints();
 
 app.Map("/api/{**catchall}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

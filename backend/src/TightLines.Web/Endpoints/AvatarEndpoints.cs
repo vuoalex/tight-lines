@@ -53,18 +53,16 @@ internal static class AvatarEndpoints
             return Results.Unauthorized();
         }
 
-        using var output = new MemoryStream();
+        string key;
         try
         {
-            await ImageProcessor.WriteWebpAsync(image, ImagePurpose.Avatar, output, ct);
+            key = await storage.SaveWebpAsync(image, ImagePurpose.Avatar, ct);
         }
         catch (ImageValidationException ex)
         {
             return InvalidImage(ex.Message);
         }
 
-        output.Position = 0;
-        var key = await storage.SaveAsync(output, ".webp", ct);
         return await ChangeAvatar(user, key, db, storage, logger, ct);
     }
 
@@ -95,7 +93,7 @@ internal static class AvatarEndpoints
         }
         catch (DbUpdateConcurrencyException)
         {
-            await DeleteUnused(newKey, storage, logger);
+            await storage.DeleteUnusedAsync(newKey, logger);
             return Results.Conflict();
         }
         catch (Exception ex)
@@ -105,25 +103,8 @@ internal static class AvatarEndpoints
             throw;
         }
 
-        await DeleteUnused(oldKey, storage, logger);
+        await storage.DeleteUnusedAsync(oldKey, logger);
         return Results.NoContent();
-    }
-
-    private static async Task DeleteUnused(string? key, IImageStorageService storage, ILogger logger)
-    {
-        if (key is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await storage.DeleteAsync(key);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Could not delete unused avatar {Key}", key);
-        }
     }
 
     private static IResult InvalidImage(string message) =>

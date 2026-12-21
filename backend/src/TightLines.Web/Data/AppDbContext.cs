@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Follow> Follows => Set<Follow>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Block> Blocks => Set<Block>();
+    public DbSet<Post> Posts => Set<Post>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -68,6 +69,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             block.HasOne<AppUser>().WithMany().HasForeignKey(b => b.BlockerId);
             block.HasOne<AppUser>().WithMany().HasForeignKey(b => b.BlockedId);
             block.ToTable(t => t.HasCheckConstraint("ck_blocks_distinct_users", "blocker_id <> blocked_id"));
+        });
+
+        builder.Entity<Post>(post =>
+        {
+            post.HasOne(p => p.Author).WithMany().HasForeignKey(p => p.AuthorId);
+            post.Property(p => p.Text).HasMaxLength(Post.MaxTextLength);
+            post.Property(p => p.Species).HasMaxLength(Post.MaxSpeciesLength);
+            post.Property(p => p.Weight).HasPrecision(7, 3);
+            post.Property(p => p.Location).HasMaxLength(Post.MaxLocationLength);
+            post.Property(p => p.ImageKey).HasMaxLength(256);
+            post.Property(p => p.ImageAltText).HasMaxLength(Post.MaxAltTextLength);
+            post.Property(p => p.Version).IsConcurrencyToken();
+            post.HasIndex(p => new { p.CreatedAt, p.Id }).IsDescending();
+            post.HasIndex(p => new { p.AuthorId, p.CreatedAt, p.Id }).IsDescending(false, true, true);
+
+            post.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_posts_weight", "weight > 0");
+                t.HasCheckConstraint("ck_posts_image_alt", "(image_key IS NULL) = (image_alt_text IS NULL)");
+                t.HasCheckConstraint("ck_posts_image_review", """
+                    visibility IN ('Private', 'Friends', 'Followers', 'Public') AND
+                    CASE WHEN visibility = 'Public' AND image_key IS NOT NULL
+                        THEN image_review_status IN ('Pending', 'Approved', 'Rejected')
+                        ELSE image_review_status = 'NotRequired'
+                    END
+                    """);
+            });
         });
     }
 }
