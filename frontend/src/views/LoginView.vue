@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { CircleAlert, LogIn } from 'lucide-vue-next'
-import FormField from '@/components/FormField.vue'
-import { useFormErrors } from '@/composables/useFormErrors'
-import { safeRedirect } from '@/router/safeRedirect'
-import { useAuthStore } from '@/stores/auth'
+import { reactive } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { CircleAlert, LogIn } from "lucide-vue-next";
+import FormField from "@/components/FormField.vue";
+import { useFormErrors } from "@/composables/useFormErrors";
+import { safeRedirect } from "@/router/safeRedirect";
+import { useAuthStore } from "@/stores/auth";
 
-const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
+const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 
-const form = reactive({ email: '', password: '', rememberMe: false })
+const form = reactive({ email: "", password: "", rememberMe: false });
 const {
   fieldErrors,
   formError,
@@ -21,18 +21,18 @@ const {
   errorsFor,
   setFromError,
   focusFirstError,
-} = useFormErrors()
+} = useFormErrors();
 
 function validate(): Record<string, string[]> {
-  const errors: Record<string, string[]> = {}
-  if (!form.email.trim()) errors.email = ['Enter your email address.']
-  if (!form.password) errors.password = ['Enter your password.']
-  return errors
+  const errors: Record<string, string[]> = {};
+  if (!form.email.trim()) errors.email = ["Enter your email address."];
+  if (!form.password) errors.password = ["Enter your password."];
+  return errors;
 }
 
 async function onSubmit() {
-  reset()
-  fieldErrors.value = validate()
+  reset();
+  fieldErrors.value = validate();
 
   if (Object.keys(fieldErrors.value).length === 0) {
     try {
@@ -40,15 +40,15 @@ async function onSubmit() {
         email: form.email.trim(),
         password: form.password,
         rememberMe: form.rememberMe,
-      })
-      await router.replace(safeRedirect(route.query.redirect))
-      return
+      });
+      await router.replace(safeRedirect(route.query.redirect));
+      return;
     } catch (error) {
-      setFromError(error)
+      setFromError(error);
     }
   }
 
-  await focusFirstError()
+  await focusFirstError();
 }
 </script>
 
@@ -88,7 +88,7 @@ async function onSubmit() {
 
       <button type="submit" class="button" :disabled="auth.loading">
         <LogIn :size="18" aria-hidden="true" />
-        {{ auth.loading ? 'Logging in…' : 'Log in' }}
+        {{ auth.loading ? "Logging in…" : "Log in" }}
       </button>
     </form>
 

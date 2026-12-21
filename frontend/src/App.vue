@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { RouterView, useRoute } from 'vue-router'
-import AppNavbar from '@/components/AppNavbar.vue'
-import { useAuthStore } from '@/stores/auth'
-import { pageStatus } from '@/router'
+import { RouterView, useRoute } from "vue-router";
+import AppNavbar from "@/components/AppNavbar.vue";
+import { useAuthStore } from "@/stores/auth";
+import { pageStatus } from "@/router";
 
-const auth = useAuthStore()
-const route = useRoute()
+const auth = useAuthStore();
+const route = useRoute();
 </script>
 
 <template>

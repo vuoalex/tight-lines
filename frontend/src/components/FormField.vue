@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { CircleAlert } from 'lucide-vue-next'
+import { computed } from "vue";
+import { CircleAlert } from "lucide-vue-next";
 
-const model = defineModel<string>({ required: true })
+const model = defineModel<string>({ required: true });
 
 const props = withDefaults(
   defineProps<{
-    id: string
-    label: string
-    type?: string
-    autocomplete?: string
-    required?: boolean
-    hint?: string
-    errors?: string[]
+    id: string;
+    label: string;
+    type?: string;
+    autocomplete?: string;
+    required?: boolean;
+    hint?: string;
+    errors?: string[];
     /** Render a <textarea> instead of an <input>. */
-    multiline?: boolean
+    multiline?: boolean;
     /** Sets the length limit and shows a "n of max characters" counter. */
-    maxlength?: number
+    maxlength?: number;
   }>(),
   {
-    type: 'text',
+    type: "text",
     autocomplete: undefined,
     required: false,
     hint: undefined,
@@ -27,12 +27,12 @@ const props = withDefaults(
     multiline: false,
     maxlength: undefined,
   },
-)
+);
 
-const hintId = computed(() => `${props.id}-hint`)
-const countId = computed(() => `${props.id}-count`)
-const errorId = computed(() => `${props.id}-error`)
-const invalid = computed(() => props.errors.length > 0)
+const hintId = computed(() => `${props.id}-hint`);
+const countId = computed(() => `${props.id}-count`);
+const errorId = computed(() => `${props.id}-error`);
+const invalid = computed(() => props.errors.length > 0);
 
 // Hint, counter and error are all read out with the field. The counter is not a live
 // region, so it is not announced on every keystroke.
@@ -44,17 +44,17 @@ const describedBy = computed(
       invalid.value ? errorId.value : null,
     ]
       .filter(Boolean)
-      .join(' ') || undefined,
-)
+      .join(" ") || undefined,
+);
 
 const controlAttrs = computed(() => ({
   id: props.id,
   autocomplete: props.autocomplete,
   required: props.required,
   maxlength: props.maxlength,
-  'aria-invalid': invalid.value ? ('true' as const) : undefined,
-  'aria-describedby': describedBy.value,
-}))
+  "aria-invalid": invalid.value ? ("true" as const) : undefined,
+  "aria-describedby": describedBy.value,
+}));
 </script>
 
 <template>
@@ -71,7 +71,7 @@ const controlAttrs = computed(() => ({
     </p>
     <p v-if="invalid" :id="errorId" class="field__error">
       <CircleAlert :size="16" aria-hidden="true" />
-      {{ errors.join(' ') }}
+      {{ errors.join(" ") }}
     </p>
   </div>
 </template>

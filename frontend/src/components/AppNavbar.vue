@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Fish, LogOut } from 'lucide-vue-next'
-import { useAuthStore } from '@/stores/auth'
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { Fish, LogOut } from "lucide-vue-next";
+import { useAuthStore } from "@/stores/auth";
 
-const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
+const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 
 async function onLogout() {
-  await auth.logout()
+  await auth.logout();
   if (route.meta.requiresAuth || route.meta.requiresAdmin) {
-    await router.replace({ name: 'home' })
+    await router.replace({ name: "home" });
   }
 }
 </script>
@@ -84,7 +84,7 @@ async function onLogout() {
   list-style: none;
 }
 
-.nav__links a[aria-current='page'] {
+.nav__links a[aria-current="page"] {
   font-weight: 700;
 }
 </style>

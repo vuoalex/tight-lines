@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { Activity } from 'lucide-vue-next'
-import { getHealth, type HealthResponse } from '@/api/client'
+import { onMounted, ref } from "vue";
+import { Activity } from "lucide-vue-next";
+import { getHealth, type HealthResponse } from "@/api/client";
 
-const health = ref<HealthResponse | null>(null)
-const error = ref<string | null>(null)
-const loading = ref(true)
+const health = ref<HealthResponse | null>(null);
+const error = ref<string | null>(null);
+const loading = ref(true);
 
 onMounted(async () => {
   try {
-    health.value = await getHealth()
+    health.value = await getHealth();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Unknown error'
+    error.value = e instanceof Error ? e.message : "Unknown error";
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-})
+});
 </script>
 
 <template>

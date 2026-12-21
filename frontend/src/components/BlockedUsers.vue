@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Ban } from 'lucide-vue-next'
-import { ApiError } from '@/api/client'
-import { blockByHandle, getBlocks, unblock, type SocialUser } from '@/api/social'
-import { useFormErrors } from '@/composables/useFormErrors'
-import { useSocialList } from '@/composables/useSocialList'
-import ConfirmRelationship from './ConfirmRelationship.vue'
-import FormField from './FormField.vue'
+import { ref } from "vue";
+import { Ban } from "lucide-vue-next";
+import { ApiError } from "@/api/client";
+import { blockByHandle, getBlocks, unblock, type SocialUser } from "@/api/social";
+import { useFormErrors } from "@/composables/useFormErrors";
+import { useSocialList } from "@/composables/useSocialList";
+import ConfirmRelationship from "./ConfirmRelationship.vue";
+import FormField from "./FormField.vue";
 
-const emit = defineEmits<{ blocked: [] }>()
+const emit = defineEmits<{ blocked: [] }>();
 const { data, loading, failed, saving, status, section, load, rememberRow } =
-  useSocialList(getBlocks)
+  useSocialList(getBlocks);
 const {
   formRef,
   alertRef,
@@ -20,71 +20,71 @@ const {
   focusFirstError,
   setFromError,
   reset,
-} = useFormErrors()
-const handle = ref('')
-const confirming = ref('')
-const unblockError = ref('')
+} = useFormErrors();
+const handle = ref("");
+const confirming = ref("");
+const unblockError = ref("");
 
 async function askToBlock() {
-  if (saving.value || loading.value || confirming.value) return
-  reset()
-  status.value = ''
-  unblockError.value = ''
-  const target = handle.value.trim().replace(/^@/, '')
+  if (saving.value || loading.value || confirming.value) return;
+  reset();
+  status.value = "";
+  unblockError.value = "";
+  const target = handle.value.trim().replace(/^@/, "");
   if (!/^[a-zA-Z0-9_-]{3,20}$/.test(target)) {
     fieldErrors.value.handle = [
-      'Enter a handle of 3 to 20 letters, numbers, hyphens, or underscores.',
-    ]
-    await focusFirstError()
-    return
+      "Enter a handle of 3 to 20 letters, numbers, hyphens, or underscores.",
+    ];
+    await focusFirstError();
+    return;
   }
-  confirming.value = target
+  confirming.value = target;
 }
 
 async function confirmBlock() {
-  const target = confirming.value
-  confirming.value = ''
-  saving.value = true
+  const target = confirming.value;
+  confirming.value = "";
+  saving.value = true;
   try {
-    await blockByHandle(target)
-    handle.value = ''
-    status.value = `Blocked @${target}.`
-    emit('blocked')
-    await load()
+    await blockByHandle(target);
+    handle.value = "";
+    status.value = `Blocked @${target}.`;
+    emit("blocked");
+    await load();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      fieldErrors.value.handle = ['No user found with this handle.']
+      fieldErrors.value.handle = ["No user found with this handle."];
     } else {
-      setFromError(error)
+      setFromError(error);
     }
-    await focusFirstError()
-    return
+    await focusFirstError();
+    return;
   } finally {
-    saving.value = false
+    saving.value = false;
   }
-  if (document.activeElement === document.body) formRef.value?.querySelector('input')?.focus()
+  if (document.activeElement === document.body) formRef.value?.querySelector("input")?.focus();
 }
 
 async function removeBlock(user: SocialUser) {
-  if (saving.value || loading.value) return
-  const restoreFocus = rememberRow()
-  saving.value = true
-  status.value = ''
-  unblockError.value = ''
+  if (saving.value || loading.value) return;
+  const restoreFocus = rememberRow();
+  saving.value = true;
+  status.value = "";
+  unblockError.value = "";
   try {
-    await unblock(user.id)
-    status.value = `Unblocked @${user.handle}.`
-    await load()
+    await unblock(user.id);
+    status.value = `Unblocked @${user.handle}.`;
+    await load();
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
-      unblockError.value = 'This block has changed. Check the updated list.'
-      await load()
+      unblockError.value = "This block has changed. Check the updated list.";
+      await load();
     } else {
-      unblockError.value = 'Could not unblock this user. Please try again.'
+      unblockError.value = "Could not unblock this user. Please try again.";
     }
   } finally {
-    saving.value = false
-    await restoreFocus()
+    saving.value = false;
+    await restoreFocus();
   }
 }
 </script>
@@ -124,7 +124,7 @@ async function removeBlock(user: SocialUser) {
       @confirm="confirmBlock"
     />
 
-    <p role="status">{{ loading ? 'Loading blocked users…' : status }}</p>
+    <p role="status">{{ loading ? "Loading blocked users…" : status }}</p>
     <p v-if="unblockError" class="alert" role="alert">{{ unblockError }}</p>
     <template v-if="failed">
       <p class="alert" role="alert">Could not load blocked users.</p>

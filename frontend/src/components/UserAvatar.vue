@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { CircleUserRound } from 'lucide-vue-next'
-import { ref, watch } from 'vue'
+import { CircleUserRound } from "lucide-vue-next";
+import { ref, watch } from "vue";
 
 // Decorative: the handle or display name is always shown next to it.
 const props = withDefaults(defineProps<{ size?: number; src?: string | null }>(), {
   size: 48,
   src: null,
-})
-const failed = ref(false)
+});
+const failed = ref(false);
 watch(
   () => props.src,
   () => {
-    failed.value = false
+    failed.value = false;
   },
-)
+);
 </script>
 
 <template>

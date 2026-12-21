@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { useTemplateRef, watch } from 'vue'
+import { useTemplateRef, watch } from "vue";
 
-const file = defineModel<File | null>({ required: true })
+const file = defineModel<File | null>({ required: true });
 defineProps<{
-  id: string
-  label: string
-  error?: string
-  required?: boolean
-}>()
-const input = useTemplateRef('input')
+  id: string;
+  label: string;
+  error?: string;
+  required?: boolean;
+}>();
+const input = useTemplateRef("input");
 
 watch(file, (value) => {
-  if (!value && input.value) input.value.value = ''
-})
+  if (!value && input.value) input.value.value = "";
+});
 </script>
 
 <template>

@@ -1,79 +1,79 @@
-import { computed, ref } from 'vue'
-import { defineStore } from 'pinia'
-import * as authApi from '@/api/auth'
-import type { CurrentUser, LoginPayload, RegisterPayload } from '@/api/auth'
-import { ApiError } from '@/api/client'
+import { computed, ref } from "vue";
+import { defineStore } from "pinia";
+import * as authApi from "@/api/auth";
+import type { CurrentUser, LoginPayload, RegisterPayload } from "@/api/auth";
+import { ApiError } from "@/api/client";
 
-export type { CurrentUser } from '@/api/auth'
+export type { CurrentUser } from "@/api/auth";
 
-export const useAuthStore = defineStore('auth', () => {
-  const user = ref<CurrentUser | null>(null)
-  const initialized = ref(false)
-  const loading = ref(false)
+export const useAuthStore = defineStore("auth", () => {
+  const user = ref<CurrentUser | null>(null);
+  const initialized = ref(false);
+  const loading = ref(false);
 
-  const isAuthenticated = computed(() => user.value !== null)
-  const isAdmin = computed(() => user.value?.roles.includes('Admin') ?? false)
+  const isAuthenticated = computed(() => user.value !== null);
+  const isAdmin = computed(() => user.value?.roles.includes("Admin") ?? false);
 
-  let initPromise: Promise<void> | null = null
+  let initPromise: Promise<void> | null = null;
 
   /** Restores the session once on boot. Never throws: guards must not hang if the API is down. */
   function init(): Promise<void> {
-    if (initialized.value) return Promise.resolve()
+    if (initialized.value) return Promise.resolve();
 
     initPromise ??= (async () => {
       try {
-        user.value = await authApi.getMe()
+        user.value = await authApi.getMe();
       } catch (error) {
-        user.value = null
+        user.value = null;
         // 401 is the normal answer for guests; anything else means the API is unhealthy.
         if (!(error instanceof ApiError && error.status === 401)) {
-          console.warn('Could not restore the session; continuing as guest.', error)
+          console.warn("Could not restore the session; continuing as guest.", error);
         }
       } finally {
-        initialized.value = true
-        initPromise = null
+        initialized.value = true;
+        initPromise = null;
       }
-    })()
+    })();
 
-    return initPromise
+    return initPromise;
   }
 
   async function register(payload: RegisterPayload) {
-    loading.value = true
+    loading.value = true;
     try {
-      user.value = await authApi.register(payload)
+      user.value = await authApi.register(payload);
     } finally {
-      loading.value = false
+      loading.value = false;
     }
   }
 
   async function login(payload: LoginPayload) {
-    loading.value = true
+    loading.value = true;
     try {
-      user.value = await authApi.login(payload)
+      user.value = await authApi.login(payload);
     } finally {
-      loading.value = false
+      loading.value = false;
     }
   }
 
   /** Always ends the local session, even if the request fails. */
   async function logout() {
     try {
-      await authApi.logout()
+      await authApi.logout();
     } catch (error) {
-      console.warn('Logout request failed; clearing the local session anyway.', error)
+      console.warn("Logout request failed; clearing the local session anyway.", error);
     } finally {
-      user.value = null
+      user.value = null;
     }
   }
 
   function clearSession() {
-    user.value = null
+    user.value = null;
   }
 
   /** Keeps the navbar in sync after the profile is saved, without another /me call. */
   function setDisplayName(displayName: string) {
-    if (user.value) user.value = { ...user.value, displayName }
+    if (user.value) user.value = { ...user.value, displayName };
   }
 
   return {
@@ -88,5 +88,5 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     clearSession,
     setDisplayName,
-  }
-})
+  };
+});

@@ -1,49 +1,49 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Lock, Pencil } from 'lucide-vue-next'
-import UserAvatar from '@/components/UserAvatar.vue'
-import ProfileActions, { type ProfileAction } from '@/components/ProfileActions.vue'
-import { ApiError } from '@/api/client'
-import { getProfile, type Profile } from '@/api/profiles'
-import * as social from '@/api/social'
-import { useAuthStore } from '@/stores/auth'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { Lock, Pencil } from "lucide-vue-next";
+import UserAvatar from "@/components/UserAvatar.vue";
+import ProfileActions, { type ProfileAction } from "@/components/ProfileActions.vue";
+import { ApiError } from "@/api/client";
+import { getProfile, type Profile } from "@/api/profiles";
+import * as social from "@/api/social";
+import { useAuthStore } from "@/stores/auth";
 
-const route = useRoute()
-const router = useRouter()
-const auth = useAuthStore()
-const handle = computed(() => String(route.params.handle))
+const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
+const handle = computed(() => String(route.params.handle));
 
-const profile = ref<Profile | null>(null)
-const state = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading')
-const busy = ref(false)
-const status = ref('')
-const errorMessage = ref('')
-const heading = useTemplateRef('heading')
-let generation = 0
+const profile = ref<Profile | null>(null);
+const state = ref<"loading" | "ready" | "not-found" | "error">("loading");
+const busy = ref(false);
+const status = ref("");
+const errorMessage = ref("");
+const heading = useTemplateRef("heading");
+let generation = 0;
 
 const memberSince = computed(() =>
   profile.value?.createdAt
-    ? new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(profile.value.createdAt))
+    ? new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(new Date(profile.value.createdAt))
     : null,
-)
+);
 
 async function load(current: number) {
   try {
-    const result = await getProfile(handle.value)
-    if (current !== generation) return
+    const result = await getProfile(handle.value);
+    if (current !== generation) return;
     // A failed logout request can leave a cookie after the local session is cleared.
     if (!auth.user && (result.isOwner || result.relationship)) {
-      state.value = 'error'
-      return
+      state.value = "error";
+      return;
     }
-    profile.value = result
-    state.value = 'ready'
-    document.title = `@${result.handle} – Tight Lines`
+    profile.value = result;
+    state.value = "ready";
+    document.title = `@${result.handle} – Tight Lines`;
   } catch (error) {
-    if (current !== generation) return
-    profile.value = null
-    state.value = error instanceof ApiError && error.status === 404 ? 'not-found' : 'error'
+    if (current !== generation) return;
+    profile.value = null;
+    state.value = error instanceof ApiError && error.status === 404 ? "not-found" : "error";
   }
 }
 
@@ -51,71 +51,71 @@ async function load(current: number) {
 watch(
   [handle, () => auth.user?.id],
   () => {
-    profile.value = null
-    state.value = 'loading'
-    busy.value = false
-    status.value = ''
-    errorMessage.value = ''
-    void load(++generation)
+    profile.value = null;
+    state.value = "loading";
+    busy.value = false;
+    status.value = "";
+    errorMessage.value = "";
+    void load(++generation);
   },
   { immediate: true },
-)
-onBeforeUnmount(() => generation++)
+);
+onBeforeUnmount(() => generation++);
 
 async function act(action: ProfileAction) {
-  if (!profile.value?.relationship || busy.value) return
-  const { id, handle } = profile.value
-  const current = generation
+  if (!profile.value?.relationship || busy.value) return;
+  const { id, handle } = profile.value;
+  const current = generation;
   const actions = {
     follow: () => social.follow(id),
     unfollow: () => social.unfollow(id),
     request: () => social.requestFriend(id),
     accept: () => social.acceptFriend(id),
-    decline: () => social.removeFriendship(id, 'decline'),
-    cancel: () => social.removeFriendship(id, 'cancel'),
-    unfriend: () => social.removeFriendship(id, 'unfriend'),
+    decline: () => social.removeFriendship(id, "decline"),
+    cancel: () => social.removeFriendship(id, "cancel"),
+    unfriend: () => social.removeFriendship(id, "unfriend"),
     block: () => social.block(id),
-  }
-  busy.value = true
-  errorMessage.value = ''
-  status.value = ''
+  };
+  busy.value = true;
+  errorMessage.value = "";
+  status.value = "";
   try {
-    await actions[action]()
-    if (current !== generation) return
-    if (action === 'block') {
-      profile.value = null
-      await router.push({ name: 'settings', hash: '#blocked-users' })
-      return
+    await actions[action]();
+    if (current !== generation) return;
+    if (action === "block") {
+      profile.value = null;
+      await router.push({ name: "settings", hash: "#blocked-users" });
+      return;
     }
-    await load(current)
-    if (current !== generation || !profile.value) return
+    await load(current);
+    if (current !== generation || !profile.value) return;
     const messages = {
       follow: `You’re following @${handle}.`,
       unfollow: `You’ve unfollowed @${handle}.`,
       request:
-        profile.value.relationship?.friendshipState === 'Friends'
-          ? 'Friend request accepted.'
-          : 'Friend request sent.',
-      accept: 'Friend request accepted.',
-      decline: 'Friend request declined.',
-      cancel: 'Friend request canceled.',
+        profile.value.relationship?.friendshipState === "Friends"
+          ? "Friend request accepted."
+          : "Friend request sent.",
+      accept: "Friend request accepted.",
+      decline: "Friend request declined.",
+      cancel: "Friend request canceled.",
       unfriend: `You’ve unfriended @${handle}.`,
-    }
-    status.value = messages[action]
+    };
+    status.value = messages[action];
   } catch (error) {
-    if (current !== generation) return
+    if (current !== generation) return;
     if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
       errorMessage.value =
-        error.status === 409 ? error.title : 'This profile is no longer available.'
-      await load(current)
+        error.status === 409 ? error.title : "This profile is no longer available.";
+      await load(current);
     } else {
-      errorMessage.value = 'Could not update this relationship. Please try again.'
+      errorMessage.value = "Could not update this relationship. Please try again.";
     }
   } finally {
     if (current === generation) {
-      busy.value = false
-      await nextTick()
-      if (document.activeElement === document.body) heading.value?.focus()
+      busy.value = false;
+      await nextTick();
+      if (document.activeElement === document.body) heading.value?.focus();
     }
   }
 }

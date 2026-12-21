@@ -34,7 +34,7 @@ a {
 
 /* Headings, <main> and alerts only receive focus programmatically (route changes, form
    errors); they aren't controls, so don't draw a focus ring around them. */
-[tabindex='-1']:focus {
+[tabindex="-1"]:focus {
   outline: none;
 }
 
@@ -91,8 +91,8 @@ a {
   resize: vertical;
 }
 
-.field input[aria-invalid='true'],
-.field textarea[aria-invalid='true'] {
+.field input[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
   border-color: var(--color-error);
   border-width: 2px;
 }

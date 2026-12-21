@@ -1,67 +1,67 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref, useTemplateRef } from 'vue'
-import { CircleAlert, Save } from 'lucide-vue-next'
-import FormField from '@/components/FormField.vue'
-import FriendRequests from '@/components/FriendRequests.vue'
-import BlockedUsers from '@/components/BlockedUsers.vue'
-import AvatarSettings from '@/components/AvatarSettings.vue'
-import { usePageSignal } from '@/composables/usePageSignal'
-import { getProfile, updateMyProfile, type VisibilityLevel } from '@/api/profiles'
-import { useFormErrors } from '@/composables/useFormErrors'
-import { useAuthStore } from '@/stores/auth'
+import { onMounted, onUnmounted, reactive, ref, useTemplateRef } from "vue";
+import { CircleAlert, Save } from "lucide-vue-next";
+import FormField from "@/components/FormField.vue";
+import FriendRequests from "@/components/FriendRequests.vue";
+import BlockedUsers from "@/components/BlockedUsers.vue";
+import AvatarSettings from "@/components/AvatarSettings.vue";
+import { usePageSignal } from "@/composables/usePageSignal";
+import { getProfile, updateMyProfile, type VisibilityLevel } from "@/api/profiles";
+import { useFormErrors } from "@/composables/useFormErrors";
+import { useAuthStore } from "@/stores/auth";
 
 // Keep in sync with UpdateProfileRequest.
-const DISPLAY_NAME_MAX = 32
-const BIO_MAX = 500
+const DISPLAY_NAME_MAX = 32;
+const BIO_MAX = 500;
 
 const VISIBILITY_OPTIONS: {
-  value: VisibilityLevel
-  label: string
-  description: string
-  hint?: string
+  value: VisibilityLevel;
+  label: string;
+  description: string;
+  hint?: string;
 }[] = [
   {
-    value: 'Public',
-    label: 'Public',
-    description: 'Anyone, including visitors without an account.',
+    value: "Public",
+    label: "Public",
+    description: "Anyone, including visitors without an account.",
   },
   {
-    value: 'Followers',
-    label: 'Followers',
-    description: 'Your followers and friends.',
-    hint: 'Anyone can follow you without approval.',
+    value: "Followers",
+    label: "Followers",
+    description: "Your followers and friends.",
+    hint: "Anyone can follow you without approval.",
   },
   {
-    value: 'Friends',
-    label: 'Friends',
-    description: 'Only your friends.',
+    value: "Friends",
+    label: "Friends",
+    description: "Only your friends.",
   },
   {
-    value: 'Private',
-    label: 'Private',
-    description: 'Only you.',
-    hint: 'Existing followers stay, but new people can’t follow you. Your posts keep their own visibility.',
+    value: "Private",
+    label: "Private",
+    description: "Only you.",
+    hint: "Existing followers stay, but new people can’t follow you. Your posts keep their own visibility.",
   },
-]
+];
 
-const auth = useAuthStore()
-const signal = usePageSignal()
-const avatarUrl = ref<string | null>(null)
-const requestsVersion = ref(0)
-const page = useTemplateRef('page')
+const auth = useAuthStore();
+const signal = usePageSignal();
+const avatarUrl = ref<string | null>(null);
+const requestsVersion = ref(0);
+const page = useTemplateRef("page");
 
 // The profile and request sections can expand after navigation to the blocked list.
 // Keep its heading in view until the user moves focus elsewhere.
 const observer = new ResizeObserver(() => {
-  const focused = document.activeElement
-  if (focused?.id === 'blocked-users') focused.scrollIntoView()
-})
-onUnmounted(() => observer.disconnect())
+  const focused = document.activeElement;
+  if (focused?.id === "blocked-users") focused.scrollIntoView();
+});
+onUnmounted(() => observer.disconnect());
 
-const form = reactive({ displayName: '', bio: '', profileVisibility: 'Public' as VisibilityLevel })
-const loadState = ref<'loading' | 'ready' | 'error'>('loading')
-const saving = ref(false)
-const statusMessage = ref('')
+const form = reactive({ displayName: "", bio: "", profileVisibility: "Public" as VisibilityLevel });
+const loadState = ref<"loading" | "ready" | "error">("loading");
+const saving = ref(false);
+const statusMessage = ref("");
 const {
   fieldErrors,
   formError,
@@ -71,59 +71,59 @@ const {
   errorsFor,
   setFromError,
   focusFirstError,
-} = useFormErrors()
+} = useFormErrors();
 
 onMounted(async () => {
-  if (page.value) observer.observe(page.value)
-  if (!auth.user) return
+  if (page.value) observer.observe(page.value);
+  if (!auth.user) return;
 
   try {
-    const profile = await getProfile(auth.user.handle, signal)
-    avatarUrl.value = profile.avatarUrl
-    form.displayName = profile.displayName
-    form.bio = profile.bio ?? ''
-    form.profileVisibility = profile.profileVisibility ?? 'Public'
-    loadState.value = 'ready'
+    const profile = await getProfile(auth.user.handle, signal);
+    avatarUrl.value = profile.avatarUrl;
+    form.displayName = profile.displayName;
+    form.bio = profile.bio ?? "";
+    form.profileVisibility = profile.profileVisibility ?? "Public";
+    loadState.value = "ready";
   } catch {
-    loadState.value = 'error'
+    loadState.value = "error";
   }
-})
+});
 
 function validate(): Record<string, string[]> {
-  const errors: Record<string, string[]> = {}
+  const errors: Record<string, string[]> = {};
 
-  if (!form.displayName.trim()) errors.displayName = ['Enter a display name.']
+  if (!form.displayName.trim()) errors.displayName = ["Enter a display name."];
 
-  return errors
+  return errors;
 }
 
 async function onSubmit() {
-  reset()
-  statusMessage.value = ''
-  fieldErrors.value = validate()
+  reset();
+  statusMessage.value = "";
+  fieldErrors.value = validate();
 
   if (Object.keys(fieldErrors.value).length === 0) {
-    saving.value = true
+    saving.value = true;
     try {
       const saved = await updateMyProfile({
         displayName: form.displayName.trim(),
         bio: form.bio.trim() || null,
         profileVisibility: form.profileVisibility,
-      })
-      if (signal.aborted) return
-      form.displayName = saved.displayName
-      form.bio = saved.bio ?? ''
-      auth.setDisplayName(saved.displayName)
-      statusMessage.value = 'Profile saved.'
-      return
+      });
+      if (signal.aborted) return;
+      form.displayName = saved.displayName;
+      form.bio = saved.bio ?? "";
+      auth.setDisplayName(saved.displayName);
+      statusMessage.value = "Profile saved.";
+      return;
     } catch (error) {
-      setFromError(error)
+      setFromError(error);
     } finally {
-      saving.value = false
+      saving.value = false;
     }
   }
 
-  await focusFirstError()
+  await focusFirstError();
 }
 </script>
 
@@ -187,13 +187,13 @@ async function onSubmit() {
             photos.
           </p>
           <p v-if="errorsFor('profileVisibility').length" class="field__error">
-            {{ errorsFor('profileVisibility').join(' ') }}
+            {{ errorsFor("profileVisibility").join(" ") }}
           </p>
         </fieldset>
 
         <button type="submit" class="button" :disabled="saving">
           <Save :size="18" aria-hidden="true" />
-          {{ saving ? 'Saving…' : 'Save profile' }}
+          {{ saving ? "Saving…" : "Save profile" }}
         </button>
 
         <!-- Always in the DOM so screen readers announce the message when it appears. -->

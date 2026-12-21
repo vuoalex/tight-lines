@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { CircleAlert, UserPlus } from 'lucide-vue-next'
-import FormField from '@/components/FormField.vue'
-import { useFormErrors } from '@/composables/useFormErrors'
-import { safeRedirect } from '@/router/safeRedirect'
-import { useAuthStore } from '@/stores/auth'
+import { reactive } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { CircleAlert, UserPlus } from "lucide-vue-next";
+import FormField from "@/components/FormField.vue";
+import { useFormErrors } from "@/composables/useFormErrors";
+import { safeRedirect } from "@/router/safeRedirect";
+import { useAuthStore } from "@/stores/auth";
 
 // Keep in sync with RegisterRequest and the Identity options in Program.cs.
-const HANDLE_PATTERN = /^[a-zA-Z0-9_-]{3,20}$/
-const HANDLE_HINT = '3–20 characters: letters, numbers, - and _'
-const PASSWORD_HINT = 'At least 8 characters, including a number and a lowercase letter.'
+const HANDLE_PATTERN = /^[a-zA-Z0-9_-]{3,20}$/;
+const HANDLE_HINT = "3–20 characters: letters, numbers, - and _";
+const PASSWORD_HINT = "At least 8 characters, including a number and a lowercase letter.";
 
-const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
+const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 
-const form = reactive({ handle: '', email: '', password: '', confirmPassword: '' })
+const form = reactive({ handle: "", email: "", password: "", confirmPassword: "" });
 const {
   fieldErrors,
   formError,
@@ -26,30 +26,30 @@ const {
   errorsFor,
   setFromError,
   focusFirstError,
-} = useFormErrors()
+} = useFormErrors();
 
 function validate(): Record<string, string[]> {
-  const errors: Record<string, string[]> = {}
-  const handle = form.handle.trim()
+  const errors: Record<string, string[]> = {};
+  const handle = form.handle.trim();
 
-  if (!handle) errors.handle = ['Choose a handle.']
-  else if (!HANDLE_PATTERN.test(handle)) errors.handle = [`Handle must be ${HANDLE_HINT}.`]
+  if (!handle) errors.handle = ["Choose a handle."];
+  else if (!HANDLE_PATTERN.test(handle)) errors.handle = [`Handle must be ${HANDLE_HINT}.`];
 
-  if (!form.email.trim()) errors.email = ['Enter your email address.']
+  if (!form.email.trim()) errors.email = ["Enter your email address."];
 
-  if (!form.password) errors.password = ['Choose a password.']
-  else if (form.password.length < 8) errors.password = ['Password must be at least 8 characters.']
+  if (!form.password) errors.password = ["Choose a password."];
+  else if (form.password.length < 8) errors.password = ["Password must be at least 8 characters."];
 
-  if (!form.confirmPassword) errors.confirmPassword = ['Repeat your password.']
+  if (!form.confirmPassword) errors.confirmPassword = ["Repeat your password."];
   else if (form.confirmPassword !== form.password)
-    errors.confirmPassword = ['Passwords do not match.']
+    errors.confirmPassword = ["Passwords do not match."];
 
-  return errors
+  return errors;
 }
 
 async function onSubmit() {
-  reset()
-  fieldErrors.value = validate()
+  reset();
+  fieldErrors.value = validate();
 
   if (Object.keys(fieldErrors.value).length === 0) {
     try {
@@ -58,15 +58,15 @@ async function onSubmit() {
         handle: form.handle.trim(),
         email: form.email.trim(),
         password: form.password,
-      })
-      await router.replace(safeRedirect(route.query.redirect))
-      return
+      });
+      await router.replace(safeRedirect(route.query.redirect));
+      return;
     } catch (error) {
-      setFromError(error)
+      setFromError(error);
     }
   }
 
-  await focusFirstError()
+  await focusFirstError();
 }
 </script>
 
@@ -120,7 +120,7 @@ async function onSubmit() {
 
       <button type="submit" class="button" :disabled="auth.loading">
         <UserPlus :size="18" aria-hidden="true" />
-        {{ auth.loading ? 'Creating account…' : 'Create account' }}
+        {{ auth.loading ? "Creating account…" : "Create account" }}
       </button>
     </form>
 

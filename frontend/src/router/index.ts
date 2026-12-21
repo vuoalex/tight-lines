@@ -1,124 +1,124 @@
-import { nextTick, ref } from 'vue'
-import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
-import HomeView from '@/views/HomeView.vue'
-import { useAuthStore } from '@/stores/auth'
+import { nextTick, ref } from "vue";
+import { createRouter, createWebHistory, START_LOCATION } from "vue-router";
+import HomeView from "@/views/HomeView.vue";
+import { useAuthStore } from "@/stores/auth";
 
-declare module 'vue-router' {
+declare module "vue-router" {
   interface RouteMeta {
-    title: string
-    guestOnly?: boolean
-    requiresAuth?: boolean //Guests are sent to /login?redirect=...
-    requiresAdmin?: boolean
+    title: string;
+    guestOnly?: boolean;
+    requiresAuth?: boolean; //Guests are sent to /login?redirect=...
+    requiresAdmin?: boolean;
   }
 }
 
 // Announce successful actions that navigate away from the original form.
-export const pageStatus = ref('')
+export const pageStatus = ref("");
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
-      path: '/',
-      name: 'home',
+      path: "/",
+      name: "home",
       component: HomeView,
-      meta: { title: 'Home' },
+      meta: { title: "Home" },
     },
     {
-      path: '/login',
-      name: 'login',
-      component: () => import('@/views/LoginView.vue'),
-      meta: { title: 'Log in', guestOnly: true },
+      path: "/login",
+      name: "login",
+      component: () => import("@/views/LoginView.vue"),
+      meta: { title: "Log in", guestOnly: true },
     },
     {
-      path: '/register',
-      name: 'register',
-      component: () => import('@/views/RegisterView.vue'),
-      meta: { title: 'Create account', guestOnly: true },
+      path: "/register",
+      name: "register",
+      component: () => import("@/views/RegisterView.vue"),
+      meta: { title: "Create account", guestOnly: true },
     },
     {
-      path: '/u/:handle',
-      name: 'profile',
-      component: () => import('@/views/ProfileView.vue'),
-      meta: { title: 'Profile' },
+      path: "/u/:handle",
+      name: "profile",
+      component: () => import("@/views/ProfileView.vue"),
+      meta: { title: "Profile" },
     },
     {
-      path: '/posts/new',
-      name: 'new-post',
-      component: () => import('@/views/PostEditorView.vue'),
-      meta: { title: 'New post', requiresAuth: true },
+      path: "/posts/new",
+      name: "new-post",
+      component: () => import("@/views/PostEditorView.vue"),
+      meta: { title: "New post", requiresAuth: true },
     },
     {
-      path: '/posts/:id(\\d+)/edit',
-      name: 'edit-post',
-      component: () => import('@/views/PostEditorView.vue'),
-      meta: { title: 'Edit post', requiresAuth: true },
+      path: "/posts/:id(\\d+)/edit",
+      name: "edit-post",
+      component: () => import("@/views/PostEditorView.vue"),
+      meta: { title: "Edit post", requiresAuth: true },
     },
     {
-      path: '/posts/:id(\\d+)',
-      name: 'post',
-      component: () => import('@/views/PostView.vue'),
-      meta: { title: 'Catch post' },
+      path: "/posts/:id(\\d+)",
+      name: "post",
+      component: () => import("@/views/PostView.vue"),
+      meta: { title: "Catch post" },
     },
     {
-      path: '/settings',
-      name: 'settings',
-      component: () => import('@/views/SettingsView.vue'),
-      meta: { title: 'Settings', requiresAuth: true },
+      path: "/settings",
+      name: "settings",
+      component: () => import("@/views/SettingsView.vue"),
+      meta: { title: "Settings", requiresAuth: true },
     },
     {
-      path: '/admin',
-      name: 'admin',
-      component: () => import('@/views/AdminModerationView.vue'),
-      meta: { title: 'Moderation', requiresAdmin: true },
+      path: "/admin",
+      name: "admin",
+      component: () => import("@/views/AdminModerationView.vue"),
+      meta: { title: "Moderation", requiresAdmin: true },
     },
     {
-      path: '/forbidden',
-      name: 'forbidden',
-      component: () => import('@/views/ForbiddenView.vue'),
-      meta: { title: 'Access denied' },
+      path: "/forbidden",
+      name: "forbidden",
+      component: () => import("@/views/ForbiddenView.vue"),
+      meta: { title: "Access denied" },
     },
   ],
-})
+});
 
 router.beforeEach(async (to) => {
-  const auth = useAuthStore()
-  if (!auth.initialized) await auth.init()
+  const auth = useAuthStore();
+  if (!auth.initialized) await auth.init();
 
-  const needsAuth = to.meta.requiresAuth || to.meta.requiresAdmin
+  const needsAuth = to.meta.requiresAuth || to.meta.requiresAdmin;
   if (needsAuth && !auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+    return { name: "login", query: { redirect: to.fullPath } };
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
-    return { name: 'forbidden' }
+    return { name: "forbidden" };
   }
   // TODO(sprint 2): send signed-in users to /feed instead.
   if (to.meta.guestOnly && auth.isAuthenticated) {
-    return { name: 'home' }
+    return { name: "home" };
   }
-})
+});
 
 // Moves focus to the new page's <h1> (falling back to <main>)
 function focusPageHeading() {
-  const target = document.querySelector<HTMLElement>('main h1') ?? document.getElementById('main')
-  if (!target) return
-  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
-  target.focus()
+  const target = document.querySelector<HTMLElement>("main h1") ?? document.getElementById("main");
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus();
 }
 
 router.afterEach((to, from) => {
-  pageStatus.value = ''
-  document.title = `${to.meta.title} – Tight Lines`
+  pageStatus.value = "";
+  document.title = `${to.meta.title} – Tight Lines`;
 
   // On the first page load the browser already starts at the top; don't move focus.
-  if (from === START_LOCATION) return
+  if (from === START_LOCATION) return;
   void nextTick(() => {
-    if (to.name === 'settings' && to.hash === '#blocked-users') {
-      document.getElementById('blocked-users')?.focus()
+    if (to.name === "settings" && to.hash === "#blocked-users") {
+      document.getElementById("blocked-users")?.focus();
     } else {
-      focusPageHeading()
+      focusPageHeading();
     }
-  })
-})
+  });
+});
 
-export default router
+export default router;

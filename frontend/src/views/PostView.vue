@@ -1,85 +1,85 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Pencil, Trash2 } from 'lucide-vue-next'
-import { ApiError } from '@/api/client'
-import { deletePost, getPost, type Post } from '@/api/posts'
-import PostUnavailable from '@/components/PostUnavailable.vue'
-import { usePageSignal } from '@/composables/usePageSignal'
-import { pageStatus } from '@/router'
-import { useAuthStore } from '@/stores/auth'
+import { computed, ref, useTemplateRef } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { Pencil, Trash2 } from "lucide-vue-next";
+import { ApiError } from "@/api/client";
+import { deletePost, getPost, type Post } from "@/api/posts";
+import PostUnavailable from "@/components/PostUnavailable.vue";
+import { usePageSignal } from "@/composables/usePageSignal";
+import { pageStatus } from "@/router";
+import { useAuthStore } from "@/stores/auth";
 
-const router = useRouter()
-const id = Number(useRoute().params.id)
-const viewer = useAuthStore().user
-const signal = usePageSignal()
-const post = ref<Post | null>(null)
-const state = ref<'loading' | 'ready' | 'unavailable' | 'error'>('loading')
-const imageFailed = ref(false)
-const dialog = useTemplateRef('dialog')
-const deleteButton = useTemplateRef('deleteButton')
-const deleting = ref(false)
-const deleteError = ref('')
-const conflict = ref(false)
+const router = useRouter();
+const id = Number(useRoute().params.id);
+const viewer = useAuthStore().user;
+const signal = usePageSignal();
+const post = ref<Post | null>(null);
+const state = ref<"loading" | "ready" | "unavailable" | "error">("loading");
+const imageFailed = ref(false);
+const dialog = useTemplateRef("dialog");
+const deleteButton = useTemplateRef("deleteButton");
+const deleting = ref(false);
+const deleteError = ref("");
+const conflict = ref(false);
 const imageUrl = computed(() => {
-  const item = post.value
-  if (!item?.imageUrl) return null
-  return item.isOwner ? `${item.imageUrl}?v=${item.version}` : item.imageUrl
-})
+  const item = post.value;
+  if (!item?.imageUrl) return null;
+  return item.isOwner ? `${item.imageUrl}?v=${item.version}` : item.imageUrl;
+});
 
 async function load() {
-  state.value = 'loading'
-  deleteError.value = ''
-  conflict.value = false
-  imageFailed.value = false
-  post.value = null
+  state.value = "loading";
+  deleteError.value = "";
+  conflict.value = false;
+  imageFailed.value = false;
+  post.value = null;
   try {
-    const result = await getPost(id, signal)
-    if (signal.aborted) return
+    const result = await getPost(id, signal);
+    if (signal.aborted) return;
     if (result.isOwner && result.author.id !== viewer?.id) {
-      state.value = 'unavailable'
-      return
+      state.value = "unavailable";
+      return;
     }
-    post.value = result
-    state.value = 'ready'
+    post.value = result;
+    state.value = "ready";
   } catch (err) {
-    state.value = err instanceof ApiError && err.status === 404 ? 'unavailable' : 'error'
+    state.value = err instanceof ApiError && err.status === 404 ? "unavailable" : "error";
   }
 }
 
-void load()
+void load();
 
 async function confirmDelete() {
-  const current = post.value
-  if (!current?.isOwner || deleting.value) return
-  dialog.value?.close()
-  deleting.value = true
-  deleteError.value = ''
+  const current = post.value;
+  if (!current?.isOwner || deleting.value) return;
+  dialog.value?.close();
+  deleting.value = true;
+  deleteError.value = "";
   try {
-    await deletePost(current, signal)
-    if (signal.aborted) return
+    await deletePost(current, signal);
+    if (signal.aborted) return;
     const failure = await router.push({
-      name: 'profile',
+      name: "profile",
       params: { handle: current.author.handle },
-    })
-    if (!failure) pageStatus.value = 'Post deleted.'
+    });
+    if (!failure) pageStatus.value = "Post deleted.";
   } catch (err) {
-    if (signal.aborted) return
+    if (signal.aborted) return;
     if (err instanceof ApiError && err.status === 404) {
-      post.value = null
-      state.value = 'unavailable'
+      post.value = null;
+      state.value = "unavailable";
     } else if (err instanceof ApiError && err.status === 409) {
-      conflict.value = true
-      deleteError.value = 'This post changed. Review the latest version before deleting it.'
+      conflict.value = true;
+      deleteError.value = "This post changed. Review the latest version before deleting it.";
     } else {
-      deleteError.value = 'Could not delete this post. Please try again.'
+      deleteError.value = "Could not delete this post. Please try again.";
     }
   } finally {
-    deleting.value = false
+    deleting.value = false;
   }
 }
 
-const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short" });
 </script>
 
 <template>
@@ -175,7 +175,7 @@ const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: '
         >
           <h2 id="delete-title">Delete this post?</h2>
           <p id="delete-detail">
-            This permanently deletes the post{{ post.imageUrl ? ' and its photo' : '' }}. You can’t
+            This permanently deletes the post{{ post.imageUrl ? " and its photo" : "" }}. You can’t
             undo this.
           </p>
           <div class="social-actions">

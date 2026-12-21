@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue'
+import { onMounted, useTemplateRef } from "vue";
 
-defineProps<{ action: 'Block' | 'Unfriend'; handle: string }>()
-const emit = defineEmits<{ confirm: []; cancel: [] }>()
-const dialog = useTemplateRef('dialog')
+defineProps<{ action: "Block" | "Unfriend"; handle: string }>();
+const emit = defineEmits<{ confirm: []; cancel: [] }>();
+const dialog = useTemplateRef("dialog");
 
-onMounted(() => dialog.value?.showModal())
+onMounted(() => dialog.value?.showModal());
 
 function onClose() {
-  if (dialog.value?.returnValue === 'confirm') emit('confirm')
-  else emit('cancel')
+  if (dialog.value?.returnValue === "confirm") emit("confirm");
+  else emit("cancel");
 }
 </script>
 

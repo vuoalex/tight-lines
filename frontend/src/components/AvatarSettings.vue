@@ -1,58 +1,58 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import { ApiError } from '@/api/client'
-import { getProfile, removeAvatar, uploadAvatar } from '@/api/profiles'
-import { usePageSignal } from '@/composables/usePageSignal'
-import ImageField from './ImageField.vue'
-import UserAvatar from './UserAvatar.vue'
+import { nextTick, ref } from "vue";
+import { ApiError } from "@/api/client";
+import { getProfile, removeAvatar, uploadAvatar } from "@/api/profiles";
+import { usePageSignal } from "@/composables/usePageSignal";
+import ImageField from "./ImageField.vue";
+import UserAvatar from "./UserAvatar.vue";
 
-const props = defineProps<{ handle: string; initialUrl: string | null }>()
-const signal = usePageSignal()
-const url = ref(props.initialUrl)
-const file = ref<File | null>(null)
-const busy = ref(false)
-const error = ref('')
-const status = ref('')
+const props = defineProps<{ handle: string; initialUrl: string | null }>();
+const signal = usePageSignal();
+const url = ref(props.initialUrl);
+const file = ref<File | null>(null);
+const busy = ref(false);
+const error = ref("");
+const status = ref("");
 
 function clearMessages() {
-  status.value = ''
-  error.value = ''
+  status.value = "";
+  error.value = "";
 }
 
 async function save(remove: boolean) {
-  if (busy.value) return
-  clearMessages()
+  if (busy.value) return;
+  clearMessages();
   if (!remove && !file.value) {
-    error.value = 'Choose an avatar to upload.'
-    document.getElementById('avatar-file')?.focus()
-    return
+    error.value = "Choose an avatar to upload.";
+    document.getElementById("avatar-file")?.focus();
+    return;
   }
 
-  busy.value = true
+  busy.value = true;
   try {
-    if (remove) await removeAvatar(signal)
-    else if (file.value) await uploadAvatar(file.value, signal)
-    if (signal.aborted) return
-    file.value = null
-    status.value = remove ? 'Avatar removed.' : 'Avatar uploaded.'
-    const profile = await getProfile(props.handle, signal)
-    url.value = profile.avatarUrl ? `${profile.avatarUrl}?v=${Date.now()}` : null
+    if (remove) await removeAvatar(signal);
+    else if (file.value) await uploadAvatar(file.value, signal);
+    if (signal.aborted) return;
+    file.value = null;
+    status.value = remove ? "Avatar removed." : "Avatar uploaded.";
+    const profile = await getProfile(props.handle, signal);
+    url.value = profile.avatarUrl ? `${profile.avatarUrl}?v=${Date.now()}` : null;
   } catch (err) {
-    if (signal.aborted) return
+    if (signal.aborted) return;
     if (status.value) {
-      error.value = 'Could not refresh the avatar. Reload to see the change.'
+      error.value = "Could not refresh the avatar. Reload to see the change.";
     } else if (err instanceof ApiError && err.status === 413) {
-      error.value = 'Choose a file up to 5 MiB.'
+      error.value = "Choose a file up to 5 MiB.";
     } else {
       error.value =
         (err instanceof ApiError && err.fieldErrors.image?.[0]) ||
-        'Could not update your avatar. Try again.'
+        "Could not update your avatar. Try again.";
     }
   } finally {
-    busy.value = false
+    busy.value = false;
     if (error.value || remove) {
-      await nextTick()
-      if (!signal.aborted) document.getElementById('avatar-file')?.focus()
+      await nextTick();
+      if (!signal.aborted) document.getElementById("avatar-file")?.focus();
     }
   }
 }
@@ -84,7 +84,7 @@ async function save(remove: boolean) {
         </div>
       </fieldset>
     </form>
-    <p role="status">{{ busy ? 'Updating avatar…' : status }}</p>
+    <p role="status">{{ busy ? "Updating avatar…" : status }}</p>
   </section>
 </template>
 

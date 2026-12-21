@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Ban, UserPlus } from 'lucide-vue-next'
-import type { Relationship } from '@/api/social'
-import ConfirmRelationship from './ConfirmRelationship.vue'
+import { ref } from "vue";
+import { Ban, UserPlus } from "lucide-vue-next";
+import type { Relationship } from "@/api/social";
+import ConfirmRelationship from "./ConfirmRelationship.vue";
 
-defineProps<{ handle: string; relationship: Relationship; busy: boolean }>()
+defineProps<{ handle: string; relationship: Relationship; busy: boolean }>();
 export type ProfileAction =
-  'follow' | 'unfollow' | 'request' | 'cancel' | 'accept' | 'decline' | 'unfriend' | 'block'
-const emit = defineEmits<{ act: [action: ProfileAction] }>()
-const confirmation = ref<'Block' | 'Unfriend' | null>(null)
+  "follow" | "unfollow" | "request" | "cancel" | "accept" | "decline" | "unfriend" | "block";
+const emit = defineEmits<{ act: [action: ProfileAction] }>();
+const confirmation = ref<"Block" | "Unfriend" | null>(null);
 
 function confirm() {
-  emit('act', confirmation.value === 'Block' ? 'block' : 'unfriend')
-  confirmation.value = null
+  emit("act", confirmation.value === "Block" ? "block" : "unfriend");
+  confirmation.value = null;
 }
 </script>
 

@@ -1,37 +1,37 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Users } from 'lucide-vue-next'
-import type { VisibilityLevel } from '@/api/profiles'
-import type { OwnPost } from '@/api/posts'
+import { computed } from "vue";
+import { Users } from "lucide-vue-next";
+import type { VisibilityLevel } from "@/api/profiles";
+import type { OwnPost } from "@/api/posts";
 
-const audience = defineModel<VisibilityLevel | ''>({ required: true })
+const audience = defineModel<VisibilityLevel | "">({ required: true });
 const props = defineProps<{
-  profile: VisibilityLevel | null
-  original: OwnPost | null
-  replacing: boolean
-  removing: boolean
-  error?: string
-}>()
+  profile: VisibilityLevel | null;
+  original: OwnPost | null;
+  replacing: boolean;
+  removing: boolean;
+  error?: string;
+}>();
 
 const descriptions = {
-  Private: 'Only you can see this post.',
-  Friends: 'You and your friends can see this post.',
-  Followers: 'You, your followers and your friends can see this post.',
-  Public: 'Anyone can see a published post, even if your profile is Private.',
-}
+  Private: "Only you can see this post.",
+  Friends: "You and your friends can see this post.",
+  Followers: "You, your followers and your friends can see this post.",
+  Public: "Anyone can see a published post, even if your profile is Private.",
+};
 
 const review = computed(() => {
-  if (audience.value !== 'Public' || props.removing) return null
-  if (props.replacing) return 'Pending'
-  if (!props.original?.imageUrl) return null
-  return props.original.visibility === 'Public' ? props.original.imageReviewStatus : 'Pending'
-})
+  if (audience.value !== "Public" || props.removing) return null;
+  if (props.replacing) return "Pending";
+  if (!props.original?.imageUrl) return null;
+  return props.original.visibility === "Public" ? props.original.imageReviewStatus : "Pending";
+});
 
 const temporaryAudience = computed(() => {
-  if (!props.profile) return 'Your profile limits access to at most your followers and friends.'
-  const level = props.profile === 'Public' ? 'Followers' : props.profile
-  return descriptions[level]
-})
+  if (!props.profile) return "Your profile limits access to at most your followers and friends.";
+  const level = props.profile === "Public" ? "Followers" : props.profile;
+  return descriptions[level];
+});
 </script>
 
 <template>
