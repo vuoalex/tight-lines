@@ -91,7 +91,11 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !UNAUTHORIZED_EXEMPT_PATHS.includes(path)) {
+    if (
+      response.status === 401 &&
+      !init.signal?.aborted &&
+      !UNAUTHORIZED_EXEMPT_PATHS.includes(path)
+    ) {
       unauthorizedHandler?.()
     }
     throw await toApiError(response)
@@ -101,6 +105,19 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
     return undefined as T
   }
   return (await response.json()) as T
+}
+
+// Get a token for the current session immediately before each multipart write.
+export async function submitForm<T>(
+  path: `/api/${string}`,
+  method: 'POST' | 'PUT',
+  body: FormData,
+  signal: AbortSignal,
+) {
+  const { requestToken } = await apiFetch<{ requestToken: string }>('/api/auth/antiforgery', {
+    signal,
+  })
+  return apiFetch<T>(path, { method, body, signal, headers: { 'X-CSRF-TOKEN': requestToken } })
 }
 
 export interface HealthResponse {

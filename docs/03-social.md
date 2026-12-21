@@ -160,7 +160,7 @@ Add typed wrappers in `frontend/src/api/social.ts` through `apiFetch`. Update `a
 
 ### Settings — `/settings`
 
-* Explain **Followers** with “Your followers and friends. Any member can follow you without approval.” Explain **Private** with “Only you can see your full profile. Existing followers stay. New people can’t follow you. Each post keeps its own visibility.”
+* Keep the audience descriptions short. When **Followers** is selected, explain that anyone can follow without approval. When **Private** is selected, explain that existing followers stay, new people cannot follow and posts keep their own visibility. Mention the [temporary audience for pending and rejected Public photos](04-posts.md#2-who-can-see-a-post).
 * **Friend requests** has separate incoming and outgoing lists. Link to profiles. Offer **Accept** and **Decline** on incoming rows and **Cancel request** on outgoing rows.
 * **Blocked users** includes a labeled **Handle (required)** field, **Block** button, and a list with **Unblock** actions. Show handles as text because blocked profiles return `404`. After unblocking, refresh the list without assuming the profile is accessible.
 * Each section has independent loading, empty, and error states. Preserve unsaved profile edits while managing relationships.

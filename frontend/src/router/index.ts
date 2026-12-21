@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -11,6 +11,9 @@ declare module 'vue-router' {
     requiresAdmin?: boolean
   }
 }
+
+// Announce successful actions that navigate away from the original form.
+export const pageStatus = ref('')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -38,6 +41,24 @@ const router = createRouter({
       name: 'profile',
       component: () => import('@/views/ProfileView.vue'),
       meta: { title: 'Profile' },
+    },
+    {
+      path: '/posts/new',
+      name: 'new-post',
+      component: () => import('@/views/PostEditorView.vue'),
+      meta: { title: 'New post', requiresAuth: true },
+    },
+    {
+      path: '/posts/:id(\\d+)/edit',
+      name: 'edit-post',
+      component: () => import('@/views/PostEditorView.vue'),
+      meta: { title: 'Edit post', requiresAuth: true },
+    },
+    {
+      path: '/posts/:id(\\d+)',
+      name: 'post',
+      component: () => import('@/views/PostView.vue'),
+      meta: { title: 'Catch post' },
     },
     {
       path: '/settings',
@@ -86,6 +107,7 @@ function focusPageHeading() {
 }
 
 router.afterEach((to, from) => {
+  pageStatus.value = ''
   document.title = `${to.meta.title} – Tight Lines`
 
   // On the first page load the browser already starts at the top; don't move focus.

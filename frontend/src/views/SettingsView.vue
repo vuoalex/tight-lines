@@ -4,6 +4,8 @@ import { CircleAlert, Save } from 'lucide-vue-next'
 import FormField from '@/components/FormField.vue'
 import FriendRequests from '@/components/FriendRequests.vue'
 import BlockedUsers from '@/components/BlockedUsers.vue'
+import AvatarSettings from '@/components/AvatarSettings.vue'
+import { usePageSignal } from '@/composables/usePageSignal'
 import { getProfile, updateMyProfile, type VisibilityLevel } from '@/api/profiles'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useAuthStore } from '@/stores/auth'
@@ -12,7 +14,12 @@ import { useAuthStore } from '@/stores/auth'
 const DISPLAY_NAME_MAX = 32
 const BIO_MAX = 500
 
-const VISIBILITY_OPTIONS: { value: VisibilityLevel; label: string; description: string }[] = [
+const VISIBILITY_OPTIONS: {
+  value: VisibilityLevel
+  label: string
+  description: string
+  hint?: string
+}[] = [
   {
     value: 'Public',
     label: 'Public',
@@ -21,7 +28,8 @@ const VISIBILITY_OPTIONS: { value: VisibilityLevel; label: string; description: 
   {
     value: 'Followers',
     label: 'Followers',
-    description: 'Your followers and friends. Any member can follow you without approval.',
+    description: 'Your followers and friends.',
+    hint: 'Anyone can follow you without approval.',
   },
   {
     value: 'Friends',
@@ -31,12 +39,14 @@ const VISIBILITY_OPTIONS: { value: VisibilityLevel; label: string; description: 
   {
     value: 'Private',
     label: 'Private',
-    description:
-      'Only you can see your full profile. Existing followers stay. New people can’t follow you. Each post keeps its own visibility.',
+    description: 'Only you.',
+    hint: 'Existing followers stay, but new people can’t follow you. Your posts keep their own visibility.',
   },
 ]
 
 const auth = useAuthStore()
+const signal = usePageSignal()
+const avatarUrl = ref<string | null>(null)
 const requestsVersion = ref(0)
 const page = useTemplateRef('page')
 
@@ -68,7 +78,8 @@ onMounted(async () => {
   if (!auth.user) return
 
   try {
-    const profile = await getProfile(auth.user.handle)
+    const profile = await getProfile(auth.user.handle, signal)
+    avatarUrl.value = profile.avatarUrl
     form.displayName = profile.displayName
     form.bio = profile.bio ?? ''
     form.profileVisibility = profile.profileVisibility ?? 'Public'
@@ -99,6 +110,7 @@ async function onSubmit() {
         bio: form.bio.trim() || null,
         profileVisibility: form.profileVisibility,
       })
+      if (signal.aborted) return
       form.displayName = saved.displayName
       form.bio = saved.bio ?? ''
       auth.setDisplayName(saved.displayName)
@@ -165,8 +177,15 @@ async function onSubmit() {
             <label :for="`visibility-${option.value}`">{{ option.label }}</label>
             <p :id="`visibility-${option.value}-description`" class="field__hint">
               {{ option.description }}
+              <span v-if="option.hint && form.profileVisibility === option.value">
+                {{ option.hint }}
+              </span>
             </p>
           </div>
+          <p class="field__hint">
+            Profile visibility also affects who can see Public posts with pending or rejected
+            photos.
+          </p>
           <p v-if="errorsFor('profileVisibility').length" class="field__error">
             {{ errorsFor('profileVisibility').join(' ') }}
           </p>
@@ -181,6 +200,12 @@ async function onSubmit() {
         <p role="status" class="status">{{ statusMessage }}</p>
       </form>
     </section>
+
+    <AvatarSettings
+      v-if="loadState === 'ready' && auth.user"
+      :handle="auth.user.handle"
+      :initial-url="avatarUrl"
+    />
 
     <!-- A new block also removes pending requests in either direction. -->
     <FriendRequests :key="requestsVersion" />
@@ -212,6 +237,10 @@ async function onSubmit() {
 
 .radio-option .field__hint {
   grid-column: 2;
+}
+
+.radio-option .field__hint span {
+  display: block;
 }
 
 .status {

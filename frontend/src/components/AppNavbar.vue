@@ -25,6 +25,7 @@ async function onLogout() {
         <!-- Wait for the session check so guests don't see a flash of the wrong links. -->
         <template v-if="auth.initialized">
           <template v-if="auth.user">
+            <li><RouterLink :to="{ name: 'new-post' }">New post</RouterLink></li>
             <li v-if="auth.isAdmin"><RouterLink :to="{ name: 'admin' }">Admin</RouterLink></li>
             <li><RouterLink :to="{ name: 'settings' }">Settings</RouterLink></li>
             <li>

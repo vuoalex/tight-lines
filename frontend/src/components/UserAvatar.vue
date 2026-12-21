@@ -1,18 +1,42 @@
 <script setup lang="ts">
 import { CircleUserRound } from 'lucide-vue-next'
+import { ref, watch } from 'vue'
 
-// Default placeholder until avatar uploads arrive.
 // Decorative: the handle or display name is always shown next to it.
-withDefaults(defineProps<{ size?: number }>(), { size: 48 })
+const props = withDefaults(defineProps<{ size?: number; src?: string | null }>(), {
+  size: 48,
+  src: null,
+})
+const failed = ref(false)
+watch(
+  () => props.src,
+  () => {
+    failed.value = false
+  },
+)
 </script>
 
 <template>
   <span class="avatar" :style="{ width: `${size}px`, height: `${size}px` }" aria-hidden="true">
-    <CircleUserRound :size="size" :stroke-width="1.5" />
+    <img
+      v-if="src && !failed"
+      :key="src"
+      :src="src"
+      alt=""
+      :width="size"
+      :height="size"
+      @error="failed = true"
+    />
+    <CircleUserRound v-else :size="size" :stroke-width="1.5" />
   </span>
 </template>
 
 <style scoped>
+.avatar img {
+  object-fit: cover;
+  border-radius: 50%;
+}
+
 .avatar {
   display: inline-flex;
   flex-shrink: 0;

@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, submitForm } from './client'
 import type { Relationship } from './social'
 
 /** Mirrors `TightLines.Core.Enums.VisibilityLevel`, sent as names by the API. */
@@ -9,6 +9,7 @@ export interface Profile {
   id: number
   handle: string
   displayName: string
+  avatarUrl: string | null
   isOwner: boolean
   isRestricted: boolean
   bio: string | null
@@ -23,8 +24,17 @@ export interface UpdateProfilePayload {
   profileVisibility: VisibilityLevel
 }
 
-export const getProfile = (handle: string) =>
-  apiFetch<Profile>(`/api/profiles/${encodeURIComponent(handle)}`)
+export const getProfile = (handle: string, signal?: AbortSignal) =>
+  apiFetch<Profile>(`/api/profiles/${encodeURIComponent(handle)}`, { signal })
+
+export function uploadAvatar(image: File, signal: AbortSignal) {
+  const body = new FormData()
+  body.set('image', image)
+  return submitForm<void>('/api/profiles/me/avatar', 'PUT', body, signal)
+}
+
+export const removeAvatar = (signal: AbortSignal) =>
+  apiFetch<void>('/api/profiles/me/avatar', { method: 'DELETE', signal })
 
 export const updateMyProfile = (payload: UpdateProfilePayload) =>
   apiFetch<Profile>('/api/profiles/me', { method: 'PUT', body: JSON.stringify(payload) })

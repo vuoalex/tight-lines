@@ -124,7 +124,7 @@ async function act(action: ProfileAction) {
 <template>
   <div class="page">
     <div class="profile-header">
-      <UserAvatar :size="64" />
+      <UserAvatar :size="64" :src="profile?.avatarUrl" />
       <div>
         <!-- Rendered straight away (with the handle) so route-change focus has a target. -->
         <h1 ref="heading" tabindex="-1">{{ profile?.displayName ?? `@${handle}` }}</h1>
@@ -163,7 +163,7 @@ async function act(action: ProfileAction) {
     </template>
 
     <template v-else-if="state === 'not-found'">
-      <p>No angler with this handle.</p>
+      <p>No user found with this handle.</p>
       <p><RouterLink :to="{ name: 'home' }">Go to the home page</RouterLink></p>
     </template>
 

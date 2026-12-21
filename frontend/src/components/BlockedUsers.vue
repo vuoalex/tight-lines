@@ -53,7 +53,7 @@ async function confirmBlock() {
     await load()
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      fieldErrors.value.handle = ['No angler with this handle.']
+      fieldErrors.value.handle = ['No user found with this handle.']
     } else {
       setFromError(error)
     }
