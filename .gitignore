@@ -15,6 +15,7 @@ dist-ssr/
 coverage/
 
 # Env & secrets
+sixlabors.lic
 .env
 .env.*
 !.env.example

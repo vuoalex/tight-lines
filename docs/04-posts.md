@@ -112,14 +112,14 @@ Keep ImageSharp in `TightLines.Web`, with its version pinned in `backend/Directo
 1. Authenticate and check ownership before processing. Limit multipart requests to 6 MiB including form overhead and each image to 5 MiB (5,242,880 bytes). Reject empty files. Determine the format from the bytes and reject corrupt, unsupported or multi-frame content. Ignore the submitted filename and MIME type when choosing how to decode and store the file.
 2. Check dimensions before full decoding. Require at most 24,000,000 pixels and 10,000 pixels on either side. Use bounded decoding and stop on cancellation.
 3. Apply orientation before stripping metadata. Fit the image inside 2,048 × 2,048 pixels for catches or 256 × 256 for avatars. Keep aspect ratio and avoid upscaling. Encode a new WebP at quality 85 without EXIF, GPS, XMP, IPTC or embedded thumbnails. Persist only this output with a generated `.webp` key.
-4. Save the new file before committing the database change. On a confirmed rollback or stale write, delete only the new file. After a successful replacement, removal or post deletion, delete the superseded file. Never delete the old file before commit. If the commit outcome is uncertain, check the stored reference before cleanup.
+4. Save the new file before committing the database change. On a confirmed rollback or stale write, delete only the new file. After a successful replacement, removal or post deletion, delete the superseded file. If the commit outcome is uncertain, log the failure and leave both files in place. This can leave an unused file on disk, but protects the image the database still references.
 5. Log cleanup failures for retry without turning a committed save into a failed response. Keep orphaned files unreachable through the API. A scheduled cleanup job can wait until after the MVP.
 
-Serve authorized images as `image/webp` with `Cache-Control: private, no-store`. Use the same cache policy for viewer-specific post responses. A new request after a block or audience change must check current access. An already downloaded copy cannot be recalled.
+Serve authorized images as `image/webp` with `Cache-Control: no-store`. Use the same cache policy for viewer-specific post responses. A new request after a block or audience change must check current access. An already downloaded copy cannot be recalled.
 
 ### Avatar step
 
-Use the existing `AppUser.AvatarKey`. Support `PUT /api/profiles/me/avatar` with one `image` and `DELETE /api/profiles/me/avatar` for the owner. Return `204` and refresh the profile. Avatars bypass post review.
+Use the existing `AppUser.AvatarKey`. Support `PUT /api/profiles/me/avatar` with one `image` and `DELETE /api/profiles/me/avatar` for the owner. Return `204` and refresh the profile. Bind `IFormFileCollection` so ASP.NET Core handles form parsing and antiforgery validation, then require exactly one file named `image`. Avatars bypass post review.
 
 Add nullable `avatarUrl` to both full and restricted profile responses. Guests and members can see an avatar even when the profile is Private. On `GET /api/profiles/{handle}/avatar`, return `404` for an unknown handle, missing avatar or a block in either direction. Keep anonymous likes anonymous, including the avatar, as specified in [03-social §6](03-social.md).
 
@@ -150,7 +150,7 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 | `404` | Missing or inaccessible content, including another member's edit or delete attempt |
 | `409` | Stale owner version. Reload before resubmitting. |
 | `413` | File or request exceeds the byte limit |
-| `415` | Wrong request content type for a multipart endpoint |
+| `404` or `415` | Wrong content type for a multipart endpoint. ASP.NET Core routing can send the request to the API catchall. |
 
 ## 6. Vue behavior
 

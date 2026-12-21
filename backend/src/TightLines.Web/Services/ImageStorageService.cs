@@ -42,8 +42,15 @@ public sealed class ImageStorageService : IImageStorageService
     public Task<Stream?> OpenReadAsync(string key)
     {
         var path = ResolvePath(key);
-        Stream? stream = File.Exists(path) ? File.OpenRead(path) : null;
-        return Task.FromResult(stream);
+        try
+        {
+            return Task.FromResult<Stream?>(File.OpenRead(path));
+        }
+        catch (FileNotFoundException)
+        {
+            // A replacement may have removed the file since the access check.
+            return Task.FromResult<Stream?>(null);
+        }
     }
 
     public Task DeleteAsync(string key)

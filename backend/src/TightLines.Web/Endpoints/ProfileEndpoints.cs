@@ -18,6 +18,7 @@ public static class ProfileEndpoints
 
         group.MapGet("/{handle}", GetProfile);
         group.MapPut("/me", UpdateMyProfile).RequireAuthorization();
+        group.MapAvatarEndpoints();
 
         return group;
     }
@@ -109,16 +110,17 @@ public static class ProfileEndpoints
 
     private static ProfileResponse ToResponse(AppUser user, ViewerRelation viewer, ProfileRelationship? relationship = null)
     {
+        var avatarUrl = user.AvatarKey is null ? null : $"/api/profiles/{user.UserName}/avatar";
         if (!VisibilityRules.CanView(user.ProfileVisibility, viewer))
         {
             return new ProfileResponse(
-                user.Id, user.UserName!, user.DisplayName,
+                user.Id, user.UserName!, user.DisplayName, avatarUrl,
                 IsOwner: false, IsRestricted: true,
                 Bio: null, CreatedAt: null, ProfileVisibility: null, Relationship: relationship);
         }
 
         return new ProfileResponse(
-            user.Id, user.UserName!, user.DisplayName,
+            user.Id, user.UserName!, user.DisplayName, avatarUrl,
             IsOwner: viewer.IsOwner, IsRestricted: false,
             user.Bio, user.CreatedAt,
             ProfileVisibility: viewer.IsOwner ? user.ProfileVisibility : null, Relationship: relationship);

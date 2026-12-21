@@ -18,7 +18,8 @@ COPY backend/src/TightLines.Web/TightLines.Web.csproj src/TightLines.Web/
 RUN dotnet restore src/TightLines.Web/TightLines.Web.csproj
 COPY backend/src/TightLines.Core/ src/TightLines.Core/
 COPY backend/src/TightLines.Web/ src/TightLines.Web/
-RUN dotnet publish src/TightLines.Web/TightLines.Web.csproj -c Release -o /app/publish --no-restore
+RUN --mount=type=secret,id=sixlabors,target=/src/backend/src/TightLines.Web/sixlabors.lic,required=true \
+    dotnet publish src/TightLines.Web/TightLines.Web.csproj -c Release -o /app/publish --no-restore
 
 # ---- 3. Runtime ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

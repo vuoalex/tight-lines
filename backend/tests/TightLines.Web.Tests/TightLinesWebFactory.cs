@@ -20,7 +20,7 @@ public sealed class TightLinesWebFactory : WebApplicationFactory<Program>, IAsyn
             ? fromEnv
             : FallbackConnectionString;
 
-    private readonly string _uploadsPath = Path.Combine(Path.GetTempPath(), "tightlines-test-uploads");
+    internal string UploadsPath { get; } = Path.Combine(Path.GetTempPath(), $"tightlines-test-uploads-{Guid.NewGuid():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -30,7 +30,7 @@ public sealed class TightLinesWebFactory : WebApplicationFactory<Program>, IAsyn
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:DefaultConnection"] = TestConnectionString,
-                ["Storage:UploadsPath"] = _uploadsPath,
+                ["Storage:UploadsPath"] = UploadsPath,
                 ["Seed:AdminEmail"] = AdminEmail,
                 ["Seed:AdminPassword"] = AdminPassword,
                 ["Seed:AdminHandle"] = "test-admin",
@@ -58,5 +58,12 @@ public sealed class TightLinesWebFactory : WebApplicationFactory<Program>, IAsyn
         _ = Services; // starts the host, which runs the seeder
     }
 
-    Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await DisposeAsync();
+        if (Directory.Exists(UploadsPath))
+        {
+            Directory.Delete(UploadsPath, recursive: true);
+        }
+    }
 }

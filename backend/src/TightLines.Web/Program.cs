@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.SuppressReadingTokenFromFormBody = true;
+});
 
 // serialize enums as strings in JSON, and disallow integer values (e.g. 0 for Private)
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -98,6 +104,28 @@ app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Limit the entire upload before ASP.NET Core reads the form, including chunked requests.
+app.Use(async (context, next) =>
+{
+    if (context.Request.HasFormContentType)
+    {
+        if (context.Request.ContentLength > ImageProcessor.MaxRequestBytes)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            return;
+        }
+
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
+            limit.MaxRequestBodySize = ImageProcessor.MaxRequestBytes;
+        }
+    }
+
+    await next(context);
+});
+
+app.UseAntiforgery();
 
 // Check connection to the database.
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>

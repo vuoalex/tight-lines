@@ -21,6 +21,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      secrets:
+        - sixlabors
     ports:
       - "8080:8080"
     depends_on:
@@ -31,6 +33,10 @@ services:
       Storage__UploadsPath: /app/uploads
     volumes:
       - uploads:/app/uploads
+
+secrets:
+  sixlabors:
+    file: ./backend/src/TightLines.Web/sixlabors.lic
 
 volumes:
   pgdata:

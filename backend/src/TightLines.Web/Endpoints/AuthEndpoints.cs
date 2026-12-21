@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using TightLines.Web.Data;
@@ -19,6 +20,12 @@ public static class AuthEndpoints
         group.MapPost("/login", Login);
         group.MapPost("/logout", Logout);
         group.MapGet("/me", Me).RequireAuthorization();
+        group.MapGet("/antiforgery", (HttpContext context, IAntiforgery antiforgery) =>
+        {
+            var tokens = antiforgery.GetAndStoreTokens(context);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new { tokens.RequestToken });
+        }).RequireAuthorization();
 
         return group;
     }

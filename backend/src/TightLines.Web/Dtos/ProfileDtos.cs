@@ -13,6 +13,7 @@ public sealed record ProfileResponse(
     int Id,
     string Handle,
     string DisplayName,
+    string? AvatarUrl,
     bool IsOwner,
     bool IsRestricted,
     string? Bio,

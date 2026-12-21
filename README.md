@@ -34,6 +34,18 @@ cd frontend && npm run lint && npm run build
 Integration tests use `ConnectionStrings__TestDb`, defaulting to the local `tightlines_test` database.
 See `.env.example` for configuration keys.
 
+## ImageSharp release builds
+
+Debug builds and tests can run without a key and will show a license warning. Release builds,
+including GitHub Actions and the production Docker image, require a valid Six Labors license.
+
+1. If eligible, [apply for a Community license](https://licensing.sixlabors.com/) for the
+   assembly `TightLines.Web`. Use the exact casing.
+2. Save the key in `backend/src/TightLines.Web/sixlabors.lic` for local builds and Docker Compose.
+   Git ignores this file. Compose mounts it as a build secret during `dotnet publish`.
+3. For GitHub Actions, add the key as a repository Actions secret named `SIXLABORS_LICENSE_KEY`.
+   Only the backend Release build step receives it.
+
 ## Production-like Docker run
 
 ```bash

@@ -10,3 +10,4 @@ backend/tests/
 .git/
 .github/
 .env
+**/sixlabors.lic

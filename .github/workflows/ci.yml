@@ -33,6 +33,8 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet restore TightLines.slnx
       - run: dotnet build TightLines.slnx --no-restore -c Release
+        env:
+          SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
       - run: dotnet test TightLines.slnx --no-build -c Release
 
   frontend:
