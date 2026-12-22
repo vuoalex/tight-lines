@@ -6,6 +6,6 @@ import { RouterLink } from "vue-router";
   <div class="page">
     <h1>Access denied</h1>
     <p>You don't have permission to view this page.</p>
-    <p><RouterLink :to="{ name: 'home' }">Go to the home page</RouterLink></p>
+    <p><RouterLink :to="{ name: 'gallery' }">Browse the gallery</RouterLink></p>
   </div>
 </template>

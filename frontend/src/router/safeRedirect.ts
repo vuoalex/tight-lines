@@ -2,7 +2,7 @@
  * Returns `raw` as an in-app path only if it resolves to this origin; otherwise `fallback`.
  * Rejects `//evil.com`, `/\evil.com`, `https://evil.com` and `javascript:` (open-redirect guard).
  */
-export function safeRedirect(raw: unknown, fallback = "/"): string {
+export function safeRedirect(raw: unknown, fallback = "/feed"): string {
   if (typeof raw !== "string" || raw === "") return fallback;
 
   try {

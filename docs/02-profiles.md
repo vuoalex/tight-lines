@@ -167,7 +167,7 @@ These test our own decisions and code, not behavior ASP.NET Core already guarant
   * **Full profile:** bio (or "No bio yet."), and a "Member since" date.
   * **Restricted:** "This profile is private." (Sprint 2 adds the follow and friend buttons here.)
   * **Owner:** an "Edit profile" link to `/settings`.
-  * **404:** "No angler with this handle." with a link home. Other errors show the `role="alert"` pattern.
+  * **404:** "No angler with this handle." with a link to the gallery. Other errors show the `role="alert"` pattern.
 * **`SettingsView.vue` (`/settings`):** `<h1>Settings</h1>`, with a "Profile" section:
   * Display name (`required`, hint "Up to 32 characters").
   * Bio (`multiline`, `maxlength` 500, optional).

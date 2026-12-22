@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { Lock, Pencil } from "lucide-vue-next";
+import PostList from "@/components/PostList.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import ProfileActions, { type ProfileAction } from "@/components/ProfileActions.vue";
 import { ApiError } from "@/api/client";
@@ -20,6 +21,10 @@ const busy = ref(false);
 const status = ref("");
 const errorMessage = ref("");
 const heading = useTemplateRef("heading");
+// Each successful profile load confirms access again and starts a fresh post list.
+const postsVersion = ref(0);
+const showPosts = ref(false);
+let recheckedProfile = false;
 let generation = 0;
 
 const memberSince = computed(() =>
@@ -39,6 +44,8 @@ async function load(current: number) {
     }
     profile.value = result;
     state.value = "ready";
+    postsVersion.value++;
+    showPosts.value = !result.isRestricted;
     document.title = `@${result.handle} – Tight Lines`;
   } catch (error) {
     if (current !== generation) return;
@@ -56,11 +63,28 @@ watch(
     busy.value = false;
     status.value = "";
     errorMessage.value = "";
+    recheckedProfile = false;
     void load(++generation);
   },
   { immediate: true },
 );
 onBeforeUnmount(() => generation++);
+
+// The viewer probably lost access after the profile loaded, so check the profile again.
+// If the posts are still missing after that, leave the next attempt to "Try again" in the list.
+async function onPostsNotFound() {
+  if (recheckedProfile) {
+    recheckedProfile = false;
+    return;
+  }
+  recheckedProfile = true;
+  const current = generation;
+  showPosts.value = false;
+  await load(current);
+  if (current !== generation) return;
+  await nextTick();
+  if (document.activeElement === document.body) heading.value?.focus();
+}
 
 async function act(action: ProfileAction) {
   if (!profile.value?.relationship || busy.value) return;
@@ -122,7 +146,7 @@ async function act(action: ProfileAction) {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page profile">
     <div class="profile-header">
       <UserAvatar :size="64" :src="profile?.avatarUrl" />
       <div>
@@ -160,11 +184,29 @@ async function act(action: ProfileAction) {
         :busy="busy"
         @act="act"
       />
+
+      <section v-if="showPosts" class="posts-section" aria-labelledby="posts-heading">
+        <h2 id="posts-heading">Posts</h2>
+        <PostList
+          :key="postsVersion"
+          :list="`/api/profiles/${encodeURIComponent(profile.handle)}/posts`"
+          :heading-level="3"
+          @not-found="onPostsNotFound"
+        >
+          <template #empty>
+            <template v-if="profile.isOwner">
+              <p>You haven’t logged a catch yet.</p>
+              <RouterLink class="button" :to="{ name: 'new-post' }">New post</RouterLink>
+            </template>
+            <p v-else>No posts to show.</p>
+          </template>
+        </PostList>
+      </section>
     </template>
 
     <template v-else-if="state === 'not-found'">
       <p>No user found with this handle.</p>
-      <p><RouterLink :to="{ name: 'home' }">Go to the home page</RouterLink></p>
+      <p><RouterLink :to="{ name: 'gallery' }">Browse the gallery</RouterLink></p>
     </template>
 
     <div v-else class="alert" role="alert">
@@ -176,6 +218,14 @@ async function act(action: ProfileAction) {
 </template>
 
 <style scoped>
+.profile {
+  max-width: 36rem;
+}
+
+.posts-section {
+  margin-top: 1.5rem;
+}
+
 .profile-header {
   display: flex;
   gap: 1rem;

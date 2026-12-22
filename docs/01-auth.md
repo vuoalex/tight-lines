@@ -234,7 +234,8 @@ Register `setUnauthorizedHandler` with this logic:
 
   | Path | Name | View | Meta |
   |---|---|---|---|
-  | `/` | `home` | `HomeView` | |
+  | `/` | `gallery` | `GalleryView` ([06-feeds](06-feeds.md)) | |
+  | `/feed` | `feed` | `FeedView` ([06-feeds](06-feeds.md)) | `requiresAuth` |
   | `/login` | `login` | `LoginView` | `guestOnly` |
   | `/register` | `register` | `RegisterView` | `guestOnly` |
   | `/admin` | `admin` | `AdminModerationView` (placeholder) | `requiresAdmin` |
@@ -244,12 +245,12 @@ Register `setUnauthorizedHandler` with this logic:
   1. If `!auth.initialized`, `await auth.init()`.
   2. If `(requiresAuth || requiresAdmin) && !isAuthenticated`, go to `{ name: 'login', query: { redirect: to.fullPath } }`.
   3. If `requiresAdmin && !isAdmin`, go to `{ name: 'forbidden' }`.
-  4. If `guestOnly && isAuthenticated`, go to `/` (or `/feed` once Sprint 2 adds it).
+  4. If `guestOnly && isAuthenticated`, go to `/feed`.
 * **`router.afterEach`:** `document.title = \`${to.meta.title} – Tight Lines\``.
 * **Safe redirect helper** (`src/router/safeRedirect.ts`):
 
   ```ts
-  export function safeRedirect(raw: unknown, fallback = '/'): string {
+  export function safeRedirect(raw: unknown, fallback = '/feed'): string {
     if (typeof raw !== 'string' || raw === '') return fallback
     try {
       const url = new URL(raw, window.location.origin)
@@ -284,11 +285,11 @@ Register `setUnauthorizedHandler` with this logic:
   * The password hint text from §2, linked through `aria-describedby` (alongside any error id).
   * Link to `/login`.
   * On success: `router.replace(safeRedirect(route.query.redirect))`.
-* **`ForbiddenView.vue` (`/forbidden`):** `<h1>Access denied</h1>`, a short explanation, and a link home.
+* **`ForbiddenView.vue` (`/forbidden`):** `<h1>Access denied</h1>`, a short explanation, and a link to the gallery.
 * **`AdminModerationView.vue` (`/admin`):** placeholder `<h1>Moderation</h1>`. On mount it calls `GET /api/admin/ping` and shows "Admin access confirmed" so the server-side role check is visible.
 * **`AppNavbar.vue`** (two-word name required by the `vue/multi-word-component-names` lint rule):
-  * Guest: Home, Log in, Register.
-  * Member: Home, `@handle`, Log out button.
+  * Guest: Gallery, Log in, Register.
+  * Member: Gallery, Feed, New post, Settings, `@handle`, Log out button.
   * Admin: same as Member, plus an Admin link.
   * **Logout:** `<button type="button">`. Its handler awaits `auth.logout()`. Then, if the current route has `requiresAuth` or `requiresAdmin`, it calls `router.replace('/')`.
 
@@ -311,7 +312,7 @@ Register `setUnauthorizedHandler` with this logic:
 4. Visiting `/login` or `/register` while logged in redirects away. Visiting `/admin` as a `Member` shows `/forbidden`. Visiting `/admin` as the seeded `Admin` succeeds, and `/api/admin/ping` returns `204`.
 5. Logging out clears the cookie and resets the UI to the guest state. Logging out while on `/admin` redirects to `/`.
 6. Invalid inputs show `400` field errors under the matching fields, and focus moves to the error. A wrong password and a locked-out account both show the generic `"Invalid email or password."`.
-7. `/login?redirect=//evil.com` and `/login?redirect=/\evil.com` land on `/` after login.
+7. `/login?redirect=//evil.com` and `/login?redirect=/\evil.com` land on `/feed` after login.
 8. Stopping the API and loading the SPA shows the guest UI. Navigation still works (the `init()` `finally` path).
 
 ### Automated: `TightLines.Web.Tests` auth integration tests (`AuthEndpointsTests.cs`)

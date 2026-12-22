@@ -1,27 +1,29 @@
 <script setup lang="ts">
+import { computed, useTemplateRef } from "vue";
 import { RouterView, useRoute } from "vue-router";
 import AppNavbar from "@/components/AppNavbar.vue";
 import { useAuthStore } from "@/stores/auth";
-import { pageStatus } from "@/router";
+import { listRefreshes, pageStatus } from "@/router";
 
 const auth = useAuthStore();
 const route = useRoute();
+const main = useTemplateRef("main");
+
+// Discard viewer-specific forms, previews and pending requests on navigation or account changes.
+const viewKey = computed(() =>
+  route.meta.requiresAuth || route.name === "post"
+    ? `${route.path}:${auth.user?.id}:${listRefreshes.value}`
+    : listRefreshes.value,
+);
 </script>
 
 <template>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <!-- Only move focus. Adding #main to the address would create another history entry. -->
+  <a class="skip-link" href="#main" @click.prevent="main?.focus()">Skip to content</a>
   <AppNavbar />
-  <main id="main" tabindex="-1">
+  <main id="main" ref="main" tabindex="-1">
     <p class="page-status" role="status">{{ pageStatus }}</p>
-    <!-- Discard viewer-specific forms, previews and pending requests on navigation or account changes. -->
-    <RouterView
-      v-if="!route.meta.requiresAuth || auth.user"
-      :key="
-        route.meta.requiresAuth || route.name === 'post'
-          ? `${route.path}:${auth.user?.id}`
-          : undefined
-      "
-    />
+    <RouterView v-if="!route.meta.requiresAuth || auth.user" :key="viewKey" />
   </main>
 </template>
 

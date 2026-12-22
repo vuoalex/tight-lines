@@ -1,4 +1,4 @@
 <template>
   <p role="alert">This post is unavailable.</p>
-  <RouterLink :to="{ name: 'home' }">Go to the home page</RouterLink>
+  <RouterLink :to="{ name: 'gallery' }">Browse the gallery</RouterLink>
 </template>

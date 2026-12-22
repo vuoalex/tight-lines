@@ -57,6 +57,17 @@ a {
   padding: 0 1rem;
 }
 
+/* Text for screen readers only, such as announcements. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Forms */
 .form {
   display: grid;
@@ -145,7 +156,8 @@ a {
   cursor: pointer;
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled="true"] {
   opacity: 0.7;
   cursor: progress;
 }

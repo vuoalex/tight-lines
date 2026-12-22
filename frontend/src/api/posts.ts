@@ -12,9 +12,13 @@ interface CatchDetails {
   imageAltText: string | null;
 }
 
+export interface PostAuthor extends SocialUser {
+  avatarUrl: string | null;
+}
+
 interface PostDetails extends CatchDetails {
   id: number;
-  author: SocialUser;
+  author: PostAuthor;
   imageUrl: string | null;
   createdAt: string;
   updatedAt: string | null;
@@ -27,6 +31,12 @@ export interface OwnPost extends PostDetails {
 }
 
 export type Post = OwnPost | (PostDetails & { isOwner: false });
+
+/** A replaced photo keeps its path, so the version makes the owner's browser load the new one. */
+export function postImageUrl(post: Post) {
+  if (!post.imageUrl) return null;
+  return post.isOwner ? `${post.imageUrl}?v=${post.version}` : post.imageUrl;
+}
 
 export const getPost = (id: number, signal: AbortSignal) =>
   apiFetch<Post>(`/api/posts/${id}`, { signal });

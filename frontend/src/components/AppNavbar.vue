@@ -10,7 +10,7 @@ const router = useRouter();
 async function onLogout() {
   await auth.logout();
   if (route.meta.requiresAuth || route.meta.requiresAdmin) {
-    await router.replace({ name: "home" });
+    await router.replace({ name: "gallery" });
   }
 }
 </script>
@@ -20,11 +20,12 @@ async function onLogout() {
     <nav class="nav" aria-label="Main">
       <span class="brand"><Fish :size="22" aria-hidden="true" /> Tight Lines</span>
       <ul class="nav__links">
-        <li><RouterLink :to="{ name: 'home' }">Home</RouterLink></li>
+        <li><RouterLink :to="{ name: 'gallery' }">Gallery</RouterLink></li>
 
         <!-- Wait for the session check so guests don't see a flash of the wrong links. -->
         <template v-if="auth.initialized">
           <template v-if="auth.user">
+            <li><RouterLink :to="{ name: 'feed' }">Feed</RouterLink></li>
             <li><RouterLink :to="{ name: 'new-post' }">New post</RouterLink></li>
             <li v-if="auth.isAdmin"><RouterLink :to="{ name: 'admin' }">Admin</RouterLink></li>
             <li><RouterLink :to="{ name: 'settings' }">Settings</RouterLink></li>

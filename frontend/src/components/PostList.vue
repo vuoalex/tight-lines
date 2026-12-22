@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { ApiError } from "@/api/client";
+import { getPostPage, type PostListPath } from "@/api/feeds";
+import type { Post } from "@/api/posts";
+import PostCard from "@/components/PostCard.vue";
+import { usePageSignal } from "@/composables/usePageSignal";
+
+// Give this component a new key to clear it and start again from the first page.
+const props = defineProps<{ list: PostListPath; headingLevel: 2 | 3; photoGrid?: boolean }>();
+const emit = defineEmits<{ notFound: [] }>();
+
+const signal = usePageSignal();
+const posts = shallowRef<Post[]>([]);
+const nextCursor = ref<string | null>(null);
+const loading = ref(false);
+const loaded = ref(false);
+const failed = ref(false);
+const status = ref("");
+const cards = useTemplateRef("cards");
+const moreButton = useTemplateRef("moreButton");
+const end = useTemplateRef("end");
+
+async function load(manual: boolean) {
+  if (loading.value) return;
+  loading.value = true;
+  status.value = "";
+  try {
+    const page = await getPostPage(props.list, nextCursor.value, signal);
+    if (signal.aborted) return;
+
+    const isFirstPage = !loaded.value;
+    // The button disappears with the last page. Check before that whether it has focus.
+    const buttonHadFocus = document.activeElement === moreButton.value;
+    posts.value = [...posts.value, ...page.items];
+    nextCursor.value = page.nextCursor;
+    loaded.value = true;
+    failed.value = false;
+    if (!isFirstPage) status.value = describe(page.items.length);
+
+    if (manual || (buttonHadFocus && !page.nextCursor)) {
+      await nextTick();
+      const firstNewPost = page.items[0];
+      if (firstNewPost) focusPost(firstNewPost.id);
+      else end.value?.focus();
+    }
+  } catch (error) {
+    if (signal.aborted) return;
+    failed.value = true;
+    if (error instanceof ApiError && error.status === 404) {
+      // The profile is no longer available to this viewer, so remove what was already loaded.
+      posts.value = [];
+      nextCursor.value = null;
+      loaded.value = false;
+      emit("notFound");
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+
+function describe(count: number) {
+  if (count === 0) return "You’ve reached the end.";
+  return count === 1 ? "1 more post loaded." : `${count} more posts loaded.`;
+}
+
+function focusPost(id: number) {
+  cards.value?.querySelector<HTMLElement>(`[data-post-link="${id}"]`)?.focus();
+}
+
+// Load the next page shortly before the button scrolls into view.
+const observer = new IntersectionObserver(
+  (entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) void load(false);
+  },
+  { rootMargin: "600px 0px" },
+);
+// Observing again reports the current position, so a short page is followed by the next one.
+watch(
+  [moreButton, nextCursor, failed],
+  () => {
+    observer.disconnect();
+    if (moreButton.value && nextCursor.value && !failed.value) observer.observe(moreButton.value);
+  },
+  { flush: "post" },
+);
+onBeforeUnmount(() => observer.disconnect());
+
+void load(false);
+</script>
+
+<template>
+  <div>
+    <div v-if="posts.length" ref="cards" class="posts" :class="{ 'posts--grid': photoGrid }">
+      <PostCard
+        v-for="post in posts"
+        :key="post.id"
+        :post="post"
+        :heading-level="headingLevel"
+        :photo-only="photoGrid"
+      />
+    </div>
+
+    <p v-if="loading && !loaded && !failed" role="status">Loading posts…</p>
+    <p v-if="failed && !loading" class="alert" role="alert">
+      {{ loaded ? "Could not load more posts." : "Could not load posts." }}
+    </p>
+    <!-- aria-disabled keeps focus on the button while it loads. -->
+    <button
+      v-if="nextCursor || failed"
+      ref="moreButton"
+      type="button"
+      class="button button--ghost more"
+      :aria-disabled="loading"
+      @click="load(true)"
+    >
+      {{ loading ? "Loading…" : failed ? "Try again" : "Load more" }}
+    </button>
+
+    <div v-if="loaded && !nextCursor" ref="end" tabindex="-1">
+      <p v-if="posts.length" class="end">You’ve reached the end.</p>
+      <slot v-else name="empty" />
+    </div>
+    <p class="visually-hidden" role="status">{{ status }}</p>
+  </div>
+</template>
+
+<style scoped>
+.posts {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* One column on phones and up to three on a full-width page. */
+.posts--grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+}
+
+.more {
+  display: flex;
+  margin: 1.25rem auto 0;
+}
+
+.end {
+  margin-top: 1.25rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+</style>

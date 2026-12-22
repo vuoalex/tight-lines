@@ -3,7 +3,9 @@ import { computed, ref, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Pencil, Trash2 } from "lucide-vue-next";
 import { ApiError } from "@/api/client";
-import { deletePost, getPost, type Post } from "@/api/posts";
+import { deletePost, getPost, postImageUrl, type Post } from "@/api/posts";
+import CatchDetails from "@/components/CatchDetails.vue";
+import PostByline from "@/components/PostByline.vue";
 import PostUnavailable from "@/components/PostUnavailable.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { pageStatus } from "@/router";
@@ -21,11 +23,7 @@ const deleteButton = useTemplateRef("deleteButton");
 const deleting = ref(false);
 const deleteError = ref("");
 const conflict = ref(false);
-const imageUrl = computed(() => {
-  const item = post.value;
-  if (!item?.imageUrl) return null;
-  return item.isOwner ? `${item.imageUrl}?v=${item.version}` : item.imageUrl;
-});
+const imageUrl = computed(() => (post.value ? postImageUrl(post.value) : null));
 
 async function load() {
   state.value = "loading";
@@ -78,8 +76,6 @@ async function confirmDelete() {
     deleting.value = false;
   }
 }
-
-const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short" });
 </script>
 
 <template>
@@ -92,23 +88,16 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "
       <button class="button" @click="load">Try again</button>
     </div>
     <template v-else-if="post">
-      <header>
-        <RouterLink :to="{ name: 'profile', params: { handle: post.author.handle } }">
-          <strong>{{ post.author.displayName }}</strong> @{{ post.author.handle }}
-        </RouterLink>
-        <div class="metadata">
-          <time :datetime="post.createdAt">{{ dateTime.format(new Date(post.createdAt)) }}</time>
-          <span v-if="post.updatedAt"> · Edited</span>
-          <span
-            v-if="
-              post.isOwner &&
-              (post.imageReviewStatus === 'Approved' || post.imageReviewStatus === 'NotRequired')
-            "
-          >
-            · {{ post.visibility }}</span
-          >
-        </div>
-      </header>
+      <PostByline :post="post">
+        <span
+          v-if="
+            post.isOwner &&
+            (post.imageReviewStatus === 'Approved' || post.imageReviewStatus === 'NotRequired')
+          "
+        >
+          · {{ post.visibility }}</span
+        >
+      </PostByline>
       <aside v-if="post.isOwner && post.imageReviewStatus === 'Pending'">
         <strong>Awaiting review</strong>
         <p>
@@ -131,26 +120,7 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "
         @error="imageFailed = true"
       />
       <p v-if="imageFailed" role="alert">Photo unavailable. {{ post.imageAltText }}</p>
-      <dl v-if="post.species || post.weight || post.location || post.catchDate">
-        <div v-if="post.species">
-          <dt>Species</dt>
-          <dd>{{ post.species }}</dd>
-        </div>
-        <div v-if="post.weight">
-          <dt>Weight</dt>
-          <dd>{{ post.weight }} kg</dd>
-        </div>
-        <div v-if="post.catchDate">
-          <dt>Catch date</dt>
-          <dd>
-            <time :datetime="post.catchDate">{{ post.catchDate }}</time>
-          </dd>
-        </div>
-        <div v-if="post.location">
-          <dt>Location</dt>
-          <dd>{{ post.location }}</dd>
-        </div>
-      </dl>
+      <CatchDetails :post="post" />
       <footer v-if="post.isOwner">
         <p v-if="deleteError" role="alert" class="alert">{{ deleteError }}</p>
         <button v-if="conflict" class="button" @click="load">Reload post</button>
@@ -193,11 +163,6 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "
   max-width: 36rem;
   overflow-wrap: anywhere;
 }
-.metadata,
-dt {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
 aside {
   background: #eef6ff;
   border-left: 3px solid var(--color-accent);
@@ -205,7 +170,6 @@ aside {
   padding: 0.875rem;
 }
 aside p,
-dd,
 h2 {
   margin: 0;
 }
@@ -218,14 +182,6 @@ img {
   max-height: 75vh;
   object-fit: contain;
   border-radius: 0.5rem;
-}
-dl {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-}
-dd {
-  font-weight: 600;
 }
 footer {
   margin-top: 1.5rem;

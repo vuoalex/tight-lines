@@ -119,10 +119,3 @@ export async function submitForm<T>(
   });
   return apiFetch<T>(path, { method, body, signal, headers: { "X-CSRF-TOKEN": requestToken } });
 }
-
-export interface HealthResponse {
-  status: string;
-  database: string;
-}
-
-export const getHealth = () => apiFetch<HealthResponse>("/api/health");
