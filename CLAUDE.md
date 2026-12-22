@@ -51,6 +51,8 @@ docker compose --profile prod up --build -d            # prod image on http://lo
 - Pure visibility and moderation rules in `Core`: TDD with xUnit + NSubstitute.
 - Visibility queries and image access: PostgreSQL integration tests in `Web.Tests`
   (`WebApplicationFactory<Program>` against `tightlines_test`; override via `ConnectionStrings__TestDb`).
+- Follow `FeedEndpointsTests.cs` for integration test style. Use descriptive variable names and explicit expected results.
+  Group related tests with short section comments. Explain business rules, non-obvious setup and key state changes.
 - Run `dotnet test` and `npm run lint && npm run build` before calling work done.
 
 ## Accessibility (WCAG 2.1 AA)
