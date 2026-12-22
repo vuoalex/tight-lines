@@ -45,7 +45,7 @@ The table assumes no block. A pending friendship grants no access. A follower is
 
 **After approval.** The author's profile no longer limits the post. If Alice has a Private profile, a guest with the link sees her approved Public catch, handle, display name and avatar. Her bio and profile post list stay hidden. A signed-in viewer blocked by Alice gets `404` for the post, photo and avatar. A signed-out visitor still has guest access to Public content.
 
-**Later lists and interactions.** The gallery excludes all pending and rejected photos, even for the author. Personal feeds and direct links use the table above. A profile list also requires access to the profile. Other viewers lose access to existing likes and comments whenever the post becomes unavailable to them. Follow [03-social §6](03-social.md) for identity and count rules.
+**Later lists and interactions.** The gallery shows only Public posts with an approved photo. It excludes text-only posts, and all pending and rejected photos, even for the author. Personal feeds and direct links use the table above. A profile list also requires access to the profile. Other viewers lose access to existing likes and comments whenever the post becomes unavailable to them. Follow [03-social §6](03-social.md) for identity and count rules.
 
 ## 3. Creating, editing and deleting
 
@@ -139,7 +139,7 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 
 **Form protection.** The JSON-only assumption in [01-auth §2](01-auth.md) changes for multipart writes. Register ASP.NET Core antiforgery with `AddAntiforgery` and run `UseAntiforgery` after authentication and authorization. An authenticated `GET /api/auth/antiforgery` uses `GetAndStoreTokens` and returns `{ requestToken }` with `Cache-Control: no-store`. Fetch a fresh token before submitting a form and send it in the configured `X-CSRF-TOKEN` header with the same-origin cookie. Validate it on post and avatar form submissions, including text-only forms. See [ASP.NET Core antiforgery guidance](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
 
-**Response.** Return `id`, `author: { id, handle, displayName }`, `isOwner`, `text`, `visibility`, `species`, `weight`, `location`, `catchDate`, `imageUrl`, `imageAltText`, `createdAt` and `updatedAt`. Use null for absent optional values. Only the owner receives `version` and `imageReviewStatus`. Use a relative API URL for the image. Keep the author summary independent of private profile fields.
+**Response.** Return `id`, `author: { id, handle, displayName, avatarUrl }`, `isOwner`, `text`, `visibility`, `species`, `weight`, `location`, `catchDate`, `imageUrl`, `imageAltText`, `createdAt` and `updatedAt`. Use null for absent optional values. Only the owner receives `version` and `imageReviewStatus`. Use a relative API URL for the image. Keep the author summary independent of private profile fields.
 
 **Failures.** Use the existing ProblemDetails conventions and camelCase form errors.
 

@@ -16,6 +16,9 @@ internal static class AvatarEndpoints
         profiles.MapDelete("/me/avatar", RemoveAvatar).RequireAuthorization();
     }
 
+    public static string? Url(string handle, string? avatarKey) =>
+        avatarKey is null ? null : $"/api/profiles/{handle}/avatar";
+
     private static async Task<IResult> GetAvatar(string handle, HttpContext context,
         UserManager<AppUser> users, AppDbContext db, IImageStorageService storage, CancellationToken ct)
     {

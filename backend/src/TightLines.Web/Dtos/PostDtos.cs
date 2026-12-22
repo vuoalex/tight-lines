@@ -3,9 +3,15 @@ using TightLines.Core.Enums;
 
 namespace TightLines.Web.Dtos;
 
+/// <summary>Avatars are public at every profile level, so any viewer of the post may have the URL.</summary>
+public sealed record PostAuthor(int Id, string Handle, string DisplayName, string? AvatarUrl);
+
+/// <summary><see cref="NextCursor"/> is null on the last page.</summary>
+public sealed record PostPage(PostResponse[] Items, string? NextCursor);
+
 public sealed record PostResponse(
     int Id,
-    SocialUser Author,
+    PostAuthor Author,
     bool IsOwner,
     string Text,
     VisibilityLevel Visibility,

@@ -4,7 +4,7 @@
 Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.NET Core Minimal API) and Vue 3.
 
 * **Core value:** Anglers can keep a personal fishing log or share catches (text, optional catch metadata: species, weight, location, date, and an image) with a chosen audience (`Private`, `Friends`, `Followers`, or `Public`).
-* **Discovery & moderation:** Guests and members browse approved public posts in a public gallery; logged-in members get a personal chronological feed from people they follow and friends. Public posts with images require moderator approval before appearing publicly, and any visible post can be reported and moderated.
+* **Discovery & moderation:** Guests and members browse approved Public catch photos in a public gallery; logged-in members get a personal chronological feed from people they follow and friends. Public posts with images require moderator approval before appearing publicly, and any visible post can be reported and moderated.
 * **Target audience:** Fishing enthusiasts who want a dedicated log and community without unrelated social media noise.
 
 ### User Roles & Personas
@@ -42,7 +42,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 
 | Route | View | Access | Features |
 |---|---|---|---|
-| `/` | Public Gallery | Public | Browse approved public posts; click through to public profiles and post details. |
+| `/` | Public Gallery | Public | Browse approved Public catch photos; click through to public profiles and post details. |
 | `/login`, `/register` | Auth | Guest only | Sign up and log in; redirect authenticated users to `/feed`. |
 | `/feed` | Personal Feed | Member | Chronological feed of visible posts from followed anglers and friends. |
 | `/posts/new`, `/posts/:id/edit` | Post Editor | Member (owner) | Create/edit text, optional catch metadata (species, weight, location, date), visibility level, image upload + alt text. |
@@ -59,7 +59,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 |---|---|---|
 | **Auth** | `POST /api/auth/register\|login\|logout`, `GET /api/auth/me\|antiforgery` | Identity cookie auth, session handling, roles, current user summary and antiforgery tokens for uploads. |
 | **Profiles & Social** | `GET /api/profiles/{handle}` (response includes `id`), `PUT /api/profiles/me`, `POST, DELETE /api/follows\|blocks/{userId}`, `POST, PUT, DELETE /api/friends/{userId}` | Profile visibility checks, editing your own profile, follow/unfollow, friend requests (a request to someone who already has a pending request to you auto-accepts it), and blocking (removing existing follows/friendships). |
-| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `POST /api/posts`, `GET, PUT, DELETE /api/posts/{id}` | Create or edit a post with its optional photo in one multipart form. Visibility queries match Core rules and exclude `AutoHidden` and `Removed` posts. |
+| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `GET /api/profiles/{handle}/posts`, `POST /api/posts`, `GET, PUT, DELETE /api/posts/{id}` | Create or edit a post with its optional photo in one multipart form. Visibility queries match Core rules and exclude `AutoHidden` and `Removed` posts. |
 | **Interactions & Reports** | `POST, DELETE /api/posts/{id}/like`, `POST /api/posts/{id}/comments\|reports` | Likes, comments, and user reporting. |
 | **Protected Images** | `GET /api/posts/{id}/image`, `PUT, DELETE /api/profiles/me/avatar`, `GET /api/profiles/{handle}/avatar` | Store uploads outside `wwwroot`. Apply post access rules to catch photos. Avatars are public at all profile levels. Both image routes honor blocks. |
 | **Admin Moderation** | `GET /api/admin/images/pending`, `POST /api/admin/images/{postId}/approve\|reject`, `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve\|dismiss`, `POST /api/admin/users/{userId}/ban` | Admin-only moderation actions updating `ImageReviewStatus`, `ModerationStatus`, and `Reports.Status`, and banning users. |

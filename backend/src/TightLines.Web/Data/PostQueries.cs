@@ -16,10 +16,8 @@ internal static class PostQueries
         }
 
         var blocked = db.BlockedInEitherDirection(id);
-        var followed = db.Follows.Where(f => f.FollowerId == id).Select(f => f.FolloweeId);
-        var friends = db.Friendships
-            .Where(f => f.Status == FriendshipStatus.Accepted && (f.RequesterId == id || f.AddresseeId == id))
-            .Select(f => f.RequesterId == id ? f.AddresseeId : f.RequesterId);
+        var followed = db.FollowedBy(id);
+        var friends = db.FriendsOf(id);
 
         // The post constraint covers review states. A temporary audience also needs a known profile level.
         var levels = Enum.GetValues<VisibilityLevel>();

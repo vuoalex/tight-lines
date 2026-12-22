@@ -23,12 +23,7 @@ public static class PostEndpoints
 
     public static RouteGroupBuilder MapPostEndpoints(this IEndpointRouteBuilder app)
     {
-        var posts = app.MapGroup("/api/posts").WithTags("Posts");
-        posts.AddEndpointFilter(async (context, next) =>
-        {
-            context.HttpContext.Response.Headers.CacheControl = "no-store";
-            return await next(context);
-        });
+        var posts = app.MapGroup("/api/posts").WithTags("Posts").WithNoStore();
         posts.MapGet("/{id:int}", GetPost);
         posts.MapGet("/{id:int}/image", GetImage);
         posts.MapPost("/", (IFormCollection form, [AsParameters] WriteRequest request) =>
@@ -39,15 +34,17 @@ public static class PostEndpoints
         return posts;
     }
 
-    private static int? ViewerId(ClaimsPrincipal user) =>
-        int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
-
     private static async Task<IResult> GetPost(int id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        var viewerId = ViewerId(user);
+        var viewerId = user.ViewerId();
         var result = await db.VisiblePosts(viewerId).AsNoTracking()
             .Where(p => p.Id == id)
-            .Select(p => new { Post = p, Author = new SocialUser(p.AuthorId, p.Author.UserName!, p.Author.DisplayName) })
+            .Select(p => new
+            {
+                Post = p,
+                Author = new PostAuthor(p.AuthorId, p.Author.UserName!, p.Author.DisplayName,
+                    AvatarEndpoints.Url(p.Author.UserName!, p.Author.AvatarKey)),
+            })
             .SingleOrDefaultAsync(ct);
 
         return result is null ? Missing() :
@@ -57,7 +54,7 @@ public static class PostEndpoints
     private static async Task<IResult> GetImage(int id, ClaimsPrincipal user, AppDbContext db,
         IImageStorageService storage, CancellationToken ct)
     {
-        var key = await db.VisiblePosts(ViewerId(user)).Where(p => p.Id == id)
+        var key = await db.VisiblePosts(user.ViewerId()).Where(p => p.Id == id)
             .Select(p => p.ImageKey).SingleOrDefaultAsync(ct);
         var stream = key is null ? null : await storage.OpenReadAsync(key);
         return stream is null ? Missing() : Results.Stream(stream, "image/webp");
@@ -93,7 +90,9 @@ public static class PostEndpoints
         }
 
         var author = await db.Users.Where(u => u.Id == request.AuthorId)
-            .Select(u => new SocialUser(u.Id, u.UserName!, u.DisplayName)).SingleOrDefaultAsync(ct);
+            .Select(u => new PostAuthor(u.Id, u.UserName!, u.DisplayName,
+                AvatarEndpoints.Url(u.UserName!, u.AvatarKey)))
+            .SingleOrDefaultAsync(ct);
         if (author is null)
         {
             return Results.Unauthorized();
@@ -202,7 +201,8 @@ public static class PostEndpoints
         return null;
     }
 
-    private static PostResponse ToResponse(Post post, SocialUser author, bool owner) =>
+    // Shared with the lists so that owner-only fields have a single mapping.
+    internal static PostResponse ToResponse(Post post, PostAuthor author, bool owner) =>
         new(post.Id, author, owner, post.Text, post.Visibility, post.Species, post.Weight, post.Location,
             post.CatchDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image", post.ImageAltText,
             post.CreatedAt, post.UpdatedAt, owner ? post.Version : null, owner ? post.ImageReviewStatus : null);

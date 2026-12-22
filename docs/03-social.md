@@ -29,7 +29,7 @@ The action columns assume an authenticated non-owner, no block, and no existing 
 
 **Going private retains all existing followers.** Changing profile visibility leaves follows in both directions, pending requests, and friendships untouched. When a profile leaves Private, new follows are allowed again.
 
-For example, Alice follows Bob. Bob goes Private. Alice can still see Bob's Followers posts in her feed, but cannot see his bio or the post list on his profile. If she unfollows, she cannot follow him again while his profile is Private. If they are friends, she still qualifies for Followers posts through the friendship. A Public post remains eligible for the gallery regardless of profile visibility.
+For example, Alice follows Bob. Bob goes Private. Alice can still see Bob's Followers posts in her feed, but cannot see his bio or the post list on his profile. If she unfollows, she cannot follow him again while his profile is Private. If they are friends, she still qualifies for Followers posts through the friendship. An approved Public photo remains eligible for the gallery regardless of profile visibility.
 
 ### Friendships
 

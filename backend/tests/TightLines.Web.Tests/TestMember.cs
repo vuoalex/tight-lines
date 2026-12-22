@@ -10,6 +10,7 @@ internal sealed record TestMember(HttpClient Client, int Id, string Handle)
 {
     public string Profile => $"/api/profiles/{Handle}";
     public string Avatar => $"{Profile}/avatar";
+    public string ProfilePosts => $"{Profile}/posts";
     public string Follow => $"/api/follows/{Id}";
     public string Friend => $"/api/friends/{Id}";
     public string Block => $"/api/blocks/{Id}";

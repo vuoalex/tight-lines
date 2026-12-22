@@ -59,7 +59,7 @@ public static class VisibilityRules
 ### Independent visibility settings
 `AppUser.ProfileVisibility` and `Post.Visibility` use the same `VisibilityLevel` enum but are **independent**:
 * profile visibility controls the profile page (bio, and in Sprint 2 the profile's post list);
-* each post's own visibility controls that post, so a `Public` post by a user with a private profile still appears in the public gallery.
+* each post's own visibility controls that post, so an approved `Public` photo by a user with a private profile still appears in the public gallery.
 
 ### Tests (`tests/TightLines.Core.Tests/Visibility/VisibilityRulesTests.cs`)
 Written first (TDD), with xUnit theories and no database or mocks:

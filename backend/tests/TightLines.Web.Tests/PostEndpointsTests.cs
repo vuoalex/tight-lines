@@ -12,57 +12,13 @@ using TightLines.Core.Visibility;
 using TightLines.Web.Data;
 using TightLines.Web.Data.Entities;
 using TightLines.Web.Services;
+using static TightLines.Web.Tests.PostTestHelpers;
 
 namespace TightLines.Web.Tests;
 
 [Collection(WebCollection.Name)]
 public class PostEndpointsTests(TightLinesWebFactory factory)
 {
-    private static async Task<HttpResponseMessage> Save(HttpClient client, int? id = null,
-        string visibility = "Public", int? version = null, string? action = null, byte[]? image = null,
-        string? alt = null, bool token = true, string text = "  A morning catch  ",
-        Action<MultipartFormDataContent>? extra = null)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(text), "text");
-        form.Add(new StringContent(visibility), "visibility");
-        if (version is int value)
-        {
-            form.Add(new StringContent(value.ToString()), "version");
-        }
-        if (action is not null)
-        {
-            form.Add(new StringContent(action), "imageAction");
-        }
-        if (image is not null)
-        {
-            form.Add(new ByteArrayContent(image), "image", "catch.png");
-        }
-        if (alt is not null)
-        {
-            form.Add(new StringContent(alt), "imageAltText");
-        }
-        extra?.Invoke(form);
-
-        using var request = id is null
-            ? new HttpRequestMessage(HttpMethod.Post, "/api/posts")
-            : new HttpRequestMessage(HttpMethod.Put, $"/api/posts/{id}");
-        request.Content = form;
-        if (token)
-        {
-            var csrf = await client.GetFromJsonAsync<JsonElement>("/api/auth/antiforgery");
-            request.Headers.Add("X-CSRF-TOKEN", csrf.GetProperty("requestToken").GetString());
-        }
-        return await client.SendAsync(request);
-    }
-
-    private static async Task<JsonElement> Read(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.True(response.Headers.CacheControl?.NoStore);
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
     private string[] Files() => Directory.Exists(factory.UploadsPath)
         ? Directory.GetFiles(factory.UploadsPath).Order().ToArray()
         : [];
@@ -90,7 +46,9 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal(JsonValueKind.Null, post.GetProperty("updatedAt").ValueKind);
 
         var published = await Read(await guest.GetAsync(url));
-        Assert.Equal(owner.Id, published.GetProperty("author").GetProperty("id").GetInt32());
+        var author = published.GetProperty("author");
+        Assert.Equal(owner.Id, author.GetProperty("id").GetInt32());
+        Assert.Equal(JsonValueKind.Null, author.GetProperty("avatarUrl").ValueKind);
         Assert.Equal("A morning catch", published.GetProperty("text").GetString());
         Assert.Equal("Pike", published.GetProperty("species").GetString());
         Assert.Equal(2.375m, published.GetProperty("weight").GetDecimal());
@@ -296,7 +254,9 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
             webp.Position = 0;
             post.ImageKey = await storage.SaveAsync(webp, ".webp");
         }
+        var textPost = new Post { AuthorId = author.Id, Text = "Early morning", Visibility = VisibilityLevel.Public };
         db.Posts.AddRange(posts);
+        db.Posts.Add(textPost);
         await db.SaveChangesAsync();
 
         foreach (var profile in Enum.GetValues<VisibilityLevel>())
@@ -316,6 +276,13 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
                     await AssertAccess(client, post.Id, allowed);
                 }
             }
+        }
+
+        // A Public text post needs no review, so only a block hides it.
+        foreach (var (client, relation) in viewers)
+        {
+            using var response = await client.GetAsync($"/api/posts/{textPost.Id}");
+            Assert.Equal(relation.IsBlocked ? HttpStatusCode.NotFound : HttpStatusCode.OK, response.StatusCode);
         }
 
         (await friend.Client.DeleteAsync(author.Friend + "?action=unfriend")).EnsureSuccessStatusCode();

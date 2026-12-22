@@ -12,6 +12,8 @@ namespace TightLines.Web.Endpoints;
 
 public static class ProfileEndpoints
 {
+    internal sealed record ProfileAccess(AppUser Owner, ViewerRelation Viewer, ProfileRelationship? Relationship);
+
     public static RouteGroupBuilder MapProfileEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/profiles").WithTags("Profiles");
@@ -30,13 +32,24 @@ public static class ProfileEndpoints
         AppDbContext db,
         CancellationToken ct)
     {
-        var viewerId = GetViewerId(principal, userManager);
-        var normalized = userManager.NormalizeName(handle);
-        var owners = db.Users.AsNoTracking().Where(u => u.NormalizedUserName == normalized);
+        var profile = await FindProfile(userManager.NormalizeName(handle), principal.ViewerId(), db, ct);
+        return profile is null
+            ? ProfileNotFound()
+            : TypedResults.Ok(ToResponse(profile.Owner, profile.Viewer, profile.Relationship));
+    }
+
+    /// <summary>
+    /// Returns null for an unknown handle or a block in either direction. A restricted profile is still returned,
+    /// so check <see cref="VisibilityRules.CanView"/> before showing anything that requires full access.
+    /// </summary>
+    internal static async Task<ProfileAccess?> FindProfile(string normalizedHandle, int? viewerId, AppDbContext db,
+        CancellationToken ct)
+    {
+        var owners = db.Users.AsNoTracking().Where(u => u.NormalizedUserName == normalizedHandle);
         if (viewerId is not int id)
         {
-            var profile = await owners.SingleOrDefaultAsync(ct);
-            return profile is null ? ProfileNotFound() : TypedResults.Ok(ToResponse(profile, ViewerRelation.Guest));
+            var owner = await owners.SingleOrDefaultAsync(ct);
+            return owner is null ? null : new ProfileAccess(owner, ViewerRelation.Guest, null);
         }
 
         // Read visibility, blocks and relationships in one database snapshot.
@@ -56,12 +69,12 @@ public static class ProfileEndpoints
 
         if (result is null)
         {
-            return ProfileNotFound();
+            return null;
         }
 
         if (result.Owner.Id == id)
         {
-            return TypedResults.Ok(ToResponse(result.Owner, ViewerRelation.Owner));
+            return new ProfileAccess(result.Owner, ViewerRelation.Owner, null);
         }
 
         var state = FriendshipRules.GetState(result.Friendship?.Status, result.Friendship?.RequesterId == id);
@@ -69,7 +82,7 @@ public static class ProfileEndpoints
         var canFollow = FollowRules.Decide(result.Owner.ProfileVisibility, result.Following, isBlocked: false)
             == FollowDecision.Follow;
         var relationship = new ProfileRelationship(result.Following, canFollow, state);
-        return TypedResults.Ok(ToResponse(result.Owner, viewer, relationship));
+        return new ProfileAccess(result.Owner, viewer, relationship);
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ValidationProblem, UnauthorizedHttpResult>> UpdateMyProfile(
@@ -105,12 +118,9 @@ public static class ProfileEndpoints
         return TypedResults.Ok(ToResponse(user, ViewerRelation.Owner));
     }
 
-    private static int? GetViewerId(ClaimsPrincipal principal, UserManager<AppUser> userManager) =>
-        int.TryParse(userManager.GetUserId(principal), out var id) ? id : null;
-
     private static ProfileResponse ToResponse(AppUser user, ViewerRelation viewer, ProfileRelationship? relationship = null)
     {
-        var avatarUrl = user.AvatarKey is null ? null : $"/api/profiles/{user.UserName}/avatar";
+        var avatarUrl = AvatarEndpoints.Url(user.UserName!, user.AvatarKey);
         if (!VisibilityRules.CanView(user.ProfileVisibility, viewer))
         {
             return new ProfileResponse(
@@ -126,6 +136,6 @@ public static class ProfileEndpoints
             ProfileVisibility: viewer.IsOwner ? user.ProfileVisibility : null, Relationship: relationship);
     }
 
-    private static ProblemHttpResult ProfileNotFound() =>
+    internal static ProblemHttpResult ProfileNotFound() =>
         TypedResults.Problem(title: "Profile not found.", statusCode: StatusCodes.Status404NotFound);
 }
