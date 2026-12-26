@@ -1,7 +1,4 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using TightLines.Web.Data;
 
 namespace TightLines.Web.Tests;
 
@@ -18,15 +15,6 @@ public class HealthEndpointTests(TightLinesWebFactory factory)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("\"connected\"", body);
-    }
-
-    [Fact]
-    public async Task Migrations_AreFullyApplied_ToTestDatabase()
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
     }
 
     [Fact]

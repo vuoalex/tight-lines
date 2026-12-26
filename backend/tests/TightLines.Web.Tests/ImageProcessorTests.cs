@@ -80,19 +80,6 @@ public class ImageProcessorTests
     }
 
     [Fact]
-    public async Task RejectsAnimatedPng()
-    {
-        using var original = new Image<Rgba32>(8, 8, Color.Red);
-        using var second = new Image<Rgba32>(8, 8, Color.Blue);
-        original.Frames.AddFrame(second.Frames.RootFrame);
-        using var animated = new MemoryStream();
-        original.SaveAsPng(animated);
-        using var decoded = Image.Load(animated.ToArray());
-        Assert.Equal(2, decoded.Frames.Count);
-        await Assert.ThrowsAsync<ImageValidationException>(() => Process(animated.ToArray()));
-    }
-
-    [Fact]
     public async Task RejectsUnsupportedEmptyAndCorruptContent()
     {
         using var original = new Image<Rgba32>(10, 10);

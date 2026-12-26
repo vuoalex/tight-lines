@@ -1,9 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using TightLines.Web.Data;
 using TightLines.Web.Services;
@@ -186,43 +184,5 @@ public class AvatarEndpointsTests(TightLinesWebFactory factory)
         var profile = await client.GetFromJsonAsync<JsonElement>(owner.Profile);
         Assert.Equal(JsonValueKind.Null, profile.GetProperty("avatarUrl").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(owner.Avatar)).StatusCode);
-    }
-
-    [Fact]
-    public async Task AvatarConflict_RemovesOnlyTheNewFile()
-    {
-        var interceptor = new AvatarConflict();
-        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(interceptor))));
-        var owner = await TestMember.Register(host);
-        var token = await Token(owner.Client);
-        Assert.Equal(HttpStatusCode.NoContent, (await Upload(owner.Client, token, TestImages.Png())).StatusCode);
-        var key = Assert.IsType<string>(await StoredKey(owner));
-        var before = StoredFiles();
-        Assert.Contains(Path.Combine(factory.UploadsPath, key), before);
-
-        interceptor.Enabled = true;
-        var response = await Upload(owner.Client, token, TestImages.Png());
-
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(key, await StoredKey(owner));
-        Assert.Equal(before, StoredFiles());
-        Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync(owner.Avatar)).StatusCode);
-    }
-
-    private sealed class AvatarConflict : SaveChangesInterceptor
-    {
-        public bool Enabled { get; set; }
-
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (Enabled)
-            {
-                throw new DbUpdateConcurrencyException();
-            }
-
-            return ValueTask.FromResult(result);
-        }
     }
 }

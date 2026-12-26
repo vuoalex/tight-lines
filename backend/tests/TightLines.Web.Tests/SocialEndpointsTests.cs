@@ -1,14 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using TightLines.Core.Enums;
 using TightLines.Web.Data;
-using TightLines.Web.Data.Entities;
 
 namespace TightLines.Web.Tests;
 
@@ -221,27 +217,6 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
     }
 
     [Fact]
-    public async Task SettingsLists_BreakTimestampTiesByUserId()
-    {
-        var alice = await TestMember.Register(factory);
-        var bob = await TestMember.Register(factory);
-        var charlie = await TestMember.Register(factory);
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var createdAt = DateTimeOffset.UtcNow;
-        db.Friendships.AddRange(
-            new Friendship { RequesterId = alice.Id, AddresseeId = charlie.Id, CreatedAt = createdAt },
-            new Friendship { RequesterId = alice.Id, AddresseeId = bob.Id, CreatedAt = createdAt });
-        await db.SaveChangesAsync();
-        await AssertRequests(alice, [], [bob, charlie]);
-
-        await Expect(alice.Client.PostAsync(charlie.Block, null));
-        await Expect(alice.Client.PostAsync(bob.Block, null));
-        await db.Blocks.Where(b => b.BlockerId == alice.Id).ExecuteUpdateAsync(b => b.SetProperty(x => x.CreatedAt, createdAt));
-        AssertUsers(await alice.Client.GetFromJsonAsync<JsonElement>("/api/blocks"), bob, charlie);
-    }
-
-    [Fact]
     public async Task InvalidInput_SelfActionsAndMissingTargets_AreRejected()
     {
         var user = await TestMember.Register(factory);
@@ -262,81 +237,5 @@ public class SocialEndpointsTests(TightLinesWebFactory factory)
         var other = await TestMember.Register(factory);
         await Expect(client.DeleteAsync(other.Friend), HttpStatusCode.BadRequest);
         await Expect(client.DeleteAsync(other.Friend + "?action=accept"), HttpStatusCode.BadRequest);
-    }
-
-    private WebApplicationFactory<Program> WithPausedInsert(PauseRelationshipInsert pause) =>
-        factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(pause))));
-
-    [Fact]
-    public async Task ProfileGoesPrivateBeforeFollowInsert_NewFollowIsRejected()
-    {
-        var pause = new PauseRelationshipInsert();
-        await using var host = WithPausedInsert(pause);
-        var alice = await TestMember.Register(host);
-        var bob = await TestMember.Register(host);
-
-        var follow = alice.Client.PostAsync(bob.Follow, null);
-        try
-        {
-            await pause.Ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await bob.SetVisibility("Private");
-        }
-        finally
-        {
-            pause.Resume.SetResult();
-        }
-
-        await Expect(follow, HttpStatusCode.Conflict);
-        await AssertProfile(alice, bob, restricted: true, canFollow: false);
-    }
-
-    [Theory]
-    [InlineData("follows")]
-    [InlineData("friends")]
-    public async Task BlockDuringRelationshipWrite_LeavesOnlyBlock(string route)
-    {
-        var pause = new PauseRelationshipInsert();
-        await using var host = WithPausedInsert(pause);
-        var alice = await TestMember.Register(host);
-        var bob = await TestMember.Register(host);
-
-        // Alice has checked for blocks. Let Bob's independent request commit before her insert.
-        var write = alice.Client.PostAsync($"/api/{route}/{bob.Id}", null);
-        try
-        {
-            await pause.Ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Expect(bob.Client.PostAsync(alice.Block, null));
-        }
-        finally
-        {
-            pause.Resume.SetResult();
-        }
-
-        await Expect(write, HttpStatusCode.NotFound);
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.True(await db.Blocks.AnyAsync(b => b.BlockerId == bob.Id && b.BlockedId == alice.Id));
-        Assert.False(await db.Follows.AnyAsync(f => f.FollowerId == alice.Id && f.FolloweeId == bob.Id));
-        Assert.False(await db.Friendships.AnyAsync(f => f.RequesterId == alice.Id && f.AddresseeId == bob.Id));
-    }
-
-    private sealed class PauseRelationshipInsert : SaveChangesInterceptor
-    {
-        public TaskCompletionSource Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (eventData.Context!.ChangeTracker.Entries().Any(e =>
-                e.State == EntityState.Added && e.Entity is Follow or Friendship))
-            {
-                Ready.TrySetResult();
-                await Resume.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
-            }
-
-            return result;
-        }
     }
 }

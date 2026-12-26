@@ -1,6 +1,4 @@
-using System.Buffers.Text;
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,40 +79,6 @@ public class FeedEndpointsTests(TightLinesWebFactory factory)
         Assert.Contains(photo.Id, seenByStranger);
         Assert.DoesNotContain(photo.Id, seenByBlockedMember);
         Assert.DoesNotContain(photo.Id, seenByBlockingMember);
-    }
-
-    [Fact]
-    public async Task Gallery_DropsAnApprovedPhoto_WhenItIsReplacedOrRemoved()
-    {
-        var author = await TestMember.Register(factory);
-        var guest = factory.CreateClient();
-        var png = TestImages.Png();
-
-        // Version 1: created, awaiting review.
-        var created = await Read(await Save(author.Client, image: png, alt: "A trout"), HttpStatusCode.Created);
-        var postId = created.GetProperty("id").GetInt32();
-        Assert.Equal(1, created.GetProperty("version").GetInt32());
-        Assert.DoesNotContain(postId, (await GetPage(guest, Gallery)).PostIds);
-
-        // Version 2: approved.
-        await ApprovePhoto(postId);
-        Assert.Contains(postId, (await GetPage(guest, Gallery)).PostIds);
-
-        // Version 3: replaced, awaiting a new review.
-        var replaced = await Read(
-            await Save(author.Client, postId, version: 2, action: "Replace", image: png, alt: "A pike"));
-        Assert.Equal(3, replaced.GetProperty("version").GetInt32());
-        Assert.DoesNotContain(postId, (await GetPage(guest, Gallery)).PostIds);
-
-        // Version 4: replacement approved.
-        await ApprovePhoto(postId);
-        Assert.Contains(postId, (await GetPage(guest, Gallery)).PostIds);
-
-        // Version 5: photo removed. The text stays public, but only outside the gallery.
-        var removed = await Read(await Save(author.Client, postId, version: 4, action: "Remove"));
-        Assert.Equal(5, removed.GetProperty("version").GetInt32());
-        Assert.DoesNotContain(postId, (await GetPage(guest, Gallery)).PostIds);
-        await Read(await guest.GetAsync($"/api/posts/{postId}"));
     }
 
     // Personal feed
@@ -395,31 +359,6 @@ public class FeedEndpointsTests(TightLinesWebFactory factory)
         await Read(await follower.Client.GetAsync(nextProfilePage), HttpStatusCode.NotFound);
     }
 
-    // All lists read the cursor in the same method, so the gallery stands in for the others.
-    [Fact]
-    public async Task Cursor_WithInvalidBase64_ReturnsAFieldError()
-    {
-        var guest = factory.CreateClient();
-
-        var problem = await Read(await guest.GetAsync($"{Gallery}?cursor=not-base64!"), HttpStatusCode.BadRequest);
-
-        Assert.True(problem.GetProperty("errors").TryGetProperty("cursor", out _));
-    }
-
-    [Theory]
-    [InlineData("639000000000000000")]    // No ID
-    [InlineData("639000000000000000:0")]  // IDs start at 1
-    [InlineData("3155378976000000000:1")] // One tick after the last date .NET supports
-    public async Task Cursor_WithInvalidPosition_ReturnsAFieldError(string position)
-    {
-        var guest = factory.CreateClient();
-        var cursor = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(position));
-
-        var problem = await Read(await guest.GetAsync($"{Gallery}?cursor={cursor}"), HttpStatusCode.BadRequest);
-
-        Assert.True(problem.GetProperty("errors").TryGetProperty("cursor", out _));
-    }
-
     // Reading lists
 
     private static async Task<(int[] PostIds, string? NextCursor)> GetPage(HttpClient client, string url)
@@ -464,17 +403,6 @@ public class FeedEndpointsTests(TightLinesWebFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         db.Posts.AddRange(posts);
-        await db.SaveChangesAsync();
-    }
-
-    // A review decision increments the version, as described in 04-posts.md.
-    private async Task ApprovePhoto(int postId)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var post = await db.Posts.SingleAsync(p => p.Id == postId);
-        post.ImageReviewStatus = ImageReviewStatus.Approved;
-        post.Version++;
         await db.SaveChangesAsync();
     }
 

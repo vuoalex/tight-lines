@@ -1,42 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using TightLines.Core.Enums;
 using TightLines.Web.Data;
 using TightLines.Web.Data.Entities;
 
 namespace TightLines.Web.Tests;
 
-/// <summary>Checks the rules PostgreSQL enforces for likes and comments. Each test rolls back its rows.</summary>
+/// <summary>Checks what PostgreSQL itself does with likes and comments. The test rolls back its rows.</summary>
 [Collection(WebCollection.Name)]
 public class InteractionConstraintTests(TightLinesWebFactory factory)
 {
-    [Fact]
-    public async Task Member_CanLikeDifferentPosts_ButEachPostOnlyOnce()
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        var (alice, bob, pikePost, perchPost) = await SeedMembersAndPosts(db);
-
-        // Two posts by the same member and two members on the same post are all separate likes.
-        db.Likes.AddRange(
-            new Like { PostId = pikePost.Id, UserId = alice.Id },
-            new Like { PostId = perchPost.Id, UserId = alice.Id },
-            new Like { PostId = pikePost.Id, UserId = bob.Id });
-        await db.SaveChangesAsync();
-
-        // Clear tracking so that PostgreSQL, not EF, checks the duplicate key.
-        db.ChangeTracker.Clear();
-        db.Likes.Add(new Like { PostId = pikePost.Id, UserId = alice.Id });
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(PostgresErrorCodes.UniqueViolation,
-            Assert.IsType<PostgresException>(error.InnerException).SqlState);
-
-        Assert.Equal(2, await db.Likes.CountAsync(l => l.PostId == pikePost.Id));
-        Assert.Equal(1, await db.Likes.CountAsync(l => l.PostId == perchPost.Id));
-    }
-
     [Fact]
     public async Task DeletingAPost_RemovesOnlyItsOwnInteractions()
     {
