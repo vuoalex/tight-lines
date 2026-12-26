@@ -22,8 +22,8 @@ public class ImageProcessorTests
 
     [Theory]
     [InlineData(ImagePurpose.Avatar, 512, 128, 256, 64)]
-    [InlineData(ImagePurpose.Catch, 512, 128, 512, 128)]
-    [InlineData(ImagePurpose.Catch, 300, 2400, 256, 2048)]
+    [InlineData(ImagePurpose.Post, 512, 128, 512, 128)]
+    [InlineData(ImagePurpose.Post, 300, 2400, 256, 2048)]
     [InlineData(ImagePurpose.Avatar, 24, 48, 24, 48)]
     public async Task Png_FitsInsideBoundsWithoutUpscaling(
         ImagePurpose purpose, int width, int height, int expectedWidth, int expectedHeight)

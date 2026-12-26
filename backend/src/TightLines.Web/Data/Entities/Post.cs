@@ -18,7 +18,7 @@ public class Post
     public string? Species { get; set; }
     public decimal? Weight { get; set; }
     public string? Location { get; set; }
-    public DateOnly? CatchDate { get; set; }
+    public DateOnly? EventDate { get; set; }
     public string? ImageKey { get; set; }
     public string? ImageAltText { get; set; }
     public ImageReviewStatus ImageReviewStatus { get; set; }

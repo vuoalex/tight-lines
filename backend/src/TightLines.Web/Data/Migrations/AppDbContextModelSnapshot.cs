@@ -396,13 +396,13 @@ namespace TightLines.Web.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("author_id");
 
-                    b.Property<DateOnly?>("CatchDate")
-                        .HasColumnType("date")
-                        .HasColumnName("catch_date");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("EventDate")
+                        .HasColumnType("date")
+                        .HasColumnName("event_date");
 
                     b.Property<string>("ImageAltText")
                         .HasMaxLength(250)

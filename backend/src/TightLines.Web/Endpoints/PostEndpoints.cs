@@ -108,7 +108,7 @@ public static class PostEndpoints
         post.Species = input.Species;
         post.Weight = input.Weight;
         post.Location = input.Location;
-        post.CatchDate = input.CatchDate;
+        post.EventDate = input.EventDate;
         post.ImageAltText = input.ImageAltText;
         if (existing is null)
         {
@@ -124,7 +124,7 @@ public static class PostEndpoints
         {
             try
             {
-                post.ImageKey = await request.Storage.SaveWebpAsync(input.Image, ImagePurpose.Catch, ct);
+                post.ImageKey = await request.Storage.SaveWebpAsync(input.Image, ImagePurpose.Post, ct);
             }
             catch (ImageValidationException ex)
             {
@@ -204,7 +204,7 @@ public static class PostEndpoints
     // Shared with the lists so that owner-only fields have a single mapping.
     internal static PostResponse ToResponse(Post post, PostAuthor author, bool owner) =>
         new(post.Id, author, owner, post.Text, post.Visibility, post.Species, post.Weight, post.Location,
-            post.CatchDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image", post.ImageAltText,
+            post.EventDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image", post.ImageAltText,
             post.CreatedAt, post.UpdatedAt, owner ? post.Version : null, owner ? post.ImageReviewStatus : null);
 
     private static IResult Missing() => Results.Problem(statusCode: 404, title: "Post not found.");

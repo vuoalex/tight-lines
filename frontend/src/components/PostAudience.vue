@@ -64,8 +64,8 @@ const temporaryAudience = computed(() => {
         {{ temporaryAudience }} After approval, anyone can see it, even if your profile is Private.
       </template>
       <template v-else-if="audience === 'Public' && removing">
-        Removing the photo makes the remaining text and catch details public immediately, even if
-        your profile is Private.
+        Removing the photo makes the rest of the post public immediately, even if your profile is
+        Private.
       </template>
       <template v-else-if="audience">{{ descriptions[audience] }}</template>
     </div>

@@ -12,7 +12,7 @@ const auth = useAuthStore();
     <!-- Start again when someone logs in or out, since blocks change what they may see. -->
     <PostList :key="auth.user?.id" list="/api/gallery" :heading-level="2" photo-grid>
       <template #empty>
-        <p>No public catch photos yet.</p>
+        <p>No public photos yet.</p>
         <RouterLink v-if="auth.user" class="button" :to="{ name: 'new-post' }">New post</RouterLink>
         <RouterLink v-else class="button" :to="{ name: 'register' }">Register</RouterLink>
       </template>

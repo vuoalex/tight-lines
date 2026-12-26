@@ -2,24 +2,21 @@ import { apiFetch, submitForm } from "./client";
 import type { VisibilityLevel } from "./profiles";
 import type { SocialUser } from "./social";
 
-interface CatchDetails {
-  text: string;
-  visibility: VisibilityLevel;
-  species: string | null;
-  weight: number | null;
-  location: string | null;
-  catchDate: string | null;
-  imageAltText: string | null;
-}
-
 export interface PostAuthor extends SocialUser {
   avatarUrl: string | null;
 }
 
-interface PostDetails extends CatchDetails {
+interface PostDetails {
   id: number;
   author: PostAuthor;
+  text: string;
+  visibility: VisibilityLevel;
+  eventDate: string | null;
+  location: string | null;
+  species: string | null;
+  weight: number | null;
   imageUrl: string | null;
+  imageAltText: string | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -47,7 +44,7 @@ export interface PostDraft {
   species: string;
   weight: string;
   location: string;
-  catchDate: string;
+  eventDate: string;
   imageAltText: string;
 }
 

@@ -12,7 +12,7 @@ const viewer = useAuthStore().user;
     <h1>Your feed</h1>
     <PostList list="/api/feed" :heading-level="2">
       <template #empty>
-        <p>Your feed is empty. Follow people or add friends to see their catches here.</p>
+        <p>Your feed is empty. Follow people or add friends to see their posts here.</p>
         <div class="social-actions">
           <RouterLink class="button" :to="{ name: 'gallery' }">Browse the gallery</RouterLink>
           <RouterLink
@@ -20,7 +20,7 @@ const viewer = useAuthStore().user;
             class="button button--ghost"
             :to="{ name: 'profile', params: { handle: viewer.handle } }"
           >
-            View your catches
+            View your posts
           </RouterLink>
         </div>
       </template>

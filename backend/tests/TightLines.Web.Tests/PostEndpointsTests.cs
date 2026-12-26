@@ -34,7 +34,7 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
             form.Add(new StringContent(" Pike "), "species");
             form.Add(new StringContent("2.375"), "weight");
             form.Add(new StringContent("   "), "location");
-            form.Add(new StringContent("2024-02-29"), "catchDate");
+            form.Add(new StringContent("2024-02-29"), "eventDate");
             form.Add(new StringContent(other.Id.ToString()), "authorId");
         });
         var post = await Read(created, HttpStatusCode.Created);
@@ -52,7 +52,7 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal("A morning catch", published.GetProperty("text").GetString());
         Assert.Equal("Pike", published.GetProperty("species").GetString());
         Assert.Equal(2.375m, published.GetProperty("weight").GetDecimal());
-        Assert.Equal("2024-02-29", published.GetProperty("catchDate").GetString());
+        Assert.Equal("2024-02-29", published.GetProperty("eventDate").GetString());
         Assert.Equal(JsonValueKind.Null, published.GetProperty("location").ValueKind);
         Assert.False(published.TryGetProperty("version", out _));
         Assert.False(published.TryGetProperty("imageReviewStatus", out _));
@@ -70,6 +70,28 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.DeleteAsync(url + "?version=2")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.Client.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task PhotoPost_CanHaveDateAndLocationWithoutACatch()
+    {
+        var owner = await TestMember.Register(factory);
+        var created = await Save(owner.Client, visibility: "Private", text: "Our last evening by the lake",
+            image: TestImages.Png(), alt: "A campfire at sunset", extra: form =>
+            {
+                form.Add(new StringContent("2024-06-21"), "eventDate");
+                form.Add(new StringContent("Lake Siljan"), "location");
+            });
+        var post = await Read(created, HttpStatusCode.Created);
+        var url = $"/api/posts/{post.GetProperty("id").GetInt32()}";
+        var saved = await Read(await owner.Client.GetAsync(url));
+
+        Assert.Equal("2024-06-21", saved.GetProperty("eventDate").GetString());
+        Assert.Equal("Lake Siljan", saved.GetProperty("location").GetString());
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("species").ValueKind);
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("weight").ValueKind);
+        Assert.Equal("A campfire at sunset", saved.GetProperty("imageAltText").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.DeleteAsync(url + "?version=1")).StatusCode);
     }
 
     [Fact]
@@ -106,12 +128,12 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
         var invalid = await Save(owner.Client, text: "   ", visibility: "3", image: TestImages.Png(), extra: form =>
         {
             form.Add(new StringContent("1.2345"), "weight");
-            form.Add(new StringContent("2023-02-29"), "catchDate");
+            form.Add(new StringContent("2023-02-29"), "eventDate");
             form.Add(new StringContent(new string('x', 81)), "species");
             form.Add(new StringContent(new string('x', 121)), "location");
         });
         var errors = (await Read(invalid, HttpStatusCode.BadRequest)).GetProperty("errors");
-        foreach (var field in new[] { "text", "visibility", "weight", "catchDate", "species", "location", "imageAltText" })
+        foreach (var field in new[] { "text", "visibility", "weight", "eventDate", "species", "location", "imageAltText" })
         {
             Assert.True(errors.TryGetProperty(field, out _), field);
         }

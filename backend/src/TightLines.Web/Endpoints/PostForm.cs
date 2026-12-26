@@ -8,7 +8,7 @@ namespace TightLines.Web.Endpoints;
 // Multipart fields arrive as strings. Parse on the wire using the same formats in every locale.
 internal sealed record PostForm(
     string Text, VisibilityLevel Visibility, string? Species, decimal? Weight, string? Location,
-    DateOnly? CatchDate, IFormFile? Image, string? ImageAltText, ImageAction ImageAction, int Version)
+    DateOnly? EventDate, IFormFile? Image, string? ImageAltText, ImageAction ImageAction, int Version)
 {
     public static PostForm Read(IFormCollection form, Post? existing, Dictionary<string, string[]> errors)
     {
@@ -51,17 +51,17 @@ internal sealed record PostForm(
             }
         }
 
-        DateOnly? catchDate = null;
-        if (Field("catchDate") is { } date)
+        DateOnly? eventDate = null;
+        if (Field("eventDate") is { } date)
         {
             if (DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None,
                 out var day) && day <= DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1))
             {
-                catchDate = day;
+                eventDate = day;
             }
             else
             {
-                errors["catchDate"] = ["Enter a valid catch date in YYYY-MM-DD format."];
+                errors["eventDate"] = ["Enter a valid date in YYYY-MM-DD format."];
             }
         }
 
@@ -110,6 +110,6 @@ internal sealed record PostForm(
             errors["imageAltText"] = ["Remove the description when there is no photo."];
         }
 
-        return new PostForm(text ?? "", visibility, species, weight, location, catchDate, image, alt, action, version);
+        return new PostForm(text ?? "", visibility, species, weight, location, eventDate, image, alt, action, version);
     }
 }

@@ -1,6 +1,6 @@
 # Tight Lines
 
-Social catch log for anglers. ASP.NET Core (.NET 10) Minimal API + EF Core/PostgreSQL backend,
+Social fishing log for anglers. ASP.NET Core (.NET 10) Minimal API + EF Core/PostgreSQL backend,
 Vue 3 + Vite frontend, shipped as one same-origin container.
 
 ## Prerequisites

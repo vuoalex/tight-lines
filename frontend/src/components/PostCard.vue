@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
 import { postImageUrl, type Post } from "@/api/posts";
-import CatchDetails from "@/components/CatchDetails.vue";
+import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
 
 // The gallery shows only the photo, heading and author. Other lists show the full card.
@@ -48,7 +48,7 @@ onBeforeUnmount(() => observer.disconnect());
           class="card__link"
           :data-post-link="post.id"
         >
-          {{ post.species ?? "Catch" }} by {{ post.author.displayName }}
+          {{ post.species ?? "Post" }} by {{ post.author.displayName }}
         </RouterLink>
       </component>
       <p v-if="imageUrl && imageFailed" class="photo photo--failed">
@@ -59,7 +59,7 @@ onBeforeUnmount(() => observer.disconnect());
         class="photo"
         loading="lazy"
         :src="imageUrl"
-        :alt="post.imageAltText ?? 'Catch photo'"
+        :alt="post.imageAltText ?? 'Post photo'"
         @error="imageFailed = true"
       />
       <template v-if="!photoOnly">
@@ -69,7 +69,7 @@ onBeforeUnmount(() => observer.disconnect());
       </template>
     </div>
 
-    <CatchDetails v-if="!photoOnly" :post="post" />
+    <PostDetails v-if="!photoOnly" :post="post" />
     <RouterLink
       v-else
       class="card__author"

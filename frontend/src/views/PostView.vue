@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { Pencil, Trash2 } from "lucide-vue-next";
 import { ApiError } from "@/api/client";
 import { deletePost, getPost, postImageUrl, type Post } from "@/api/posts";
-import CatchDetails from "@/components/CatchDetails.vue";
+import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
 import PostUnavailable from "@/components/PostUnavailable.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
@@ -89,7 +89,7 @@ async function confirmDelete() {
 
 <template>
   <article class="page post">
-    <h1>Catch post</h1>
+    <h1>Post</h1>
     <p v-if="state === 'loading'" role="status">Loading post…</p>
     <PostUnavailable v-else-if="state === 'unavailable'" />
     <div v-else-if="state === 'error'">
@@ -118,18 +118,18 @@ async function confirmDelete() {
         <strong>Photo rejected</strong>
         <p>
           This post is still restricted. Edit it to replace the photo for review, remove it to
-          publish the text, or choose a smaller audience.
+          publish the rest of the post, or choose a smaller audience.
         </p>
       </aside>
       <p class="story">{{ post.text }}</p>
       <img
         v-if="imageUrl && !imageFailed"
         :src="imageUrl"
-        :alt="post.imageAltText ?? 'Catch photo'"
+        :alt="post.imageAltText ?? 'Post photo'"
         @error="imageFailed = true"
       />
       <p v-if="imageFailed" role="alert">Photo unavailable. {{ post.imageAltText }}</p>
-      <CatchDetails :post="post" />
+      <PostDetails :post="post" />
       <footer v-if="post.isOwner">
         <p v-if="deleteError" role="alert" class="alert">{{ deleteError }}</p>
         <button v-if="conflict" class="button" @click="load">Reload post</button>

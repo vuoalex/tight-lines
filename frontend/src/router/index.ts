@@ -80,7 +80,7 @@ const router = createRouter({
       path: "/posts/:id(\\d+)",
       name: "post",
       component: () => import("@/views/PostView.vue"),
-      meta: { title: "Catch post" },
+      meta: { title: "Post" },
     },
     {
       path: "/settings",

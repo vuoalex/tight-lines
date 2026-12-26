@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Camera, Fish, Save } from "lucide-vue-next";
 import { ApiError } from "@/api/client";
@@ -27,12 +27,13 @@ const profileFailed = ref(false);
 const state = ref<"loading" | "ready" | "unavailable" | "error">(id === null ? "ready" : "loading");
 const saving = ref(false);
 const conflict = ref(false);
+const catchDetails = useTemplateRef("catchDetails");
 const draft = reactive<PostDraft>({
   text: "",
   species: "",
   weight: "",
   location: "",
-  catchDate: "",
+  eventDate: "",
   imageAltText: "",
   visibility: "",
 });
@@ -70,7 +71,7 @@ watch(imageUrl, () => {
 });
 
 function changePhoto(photo: File | null, remove = false) {
-  // A replacement needs a description of the new catch.
+  // A replacement needs its own photo description.
   if (photo && !file.value) draft.imageAltText = "";
   file.value = photo;
   removing.value = remove;
@@ -106,7 +107,7 @@ async function loadPost(postId: number) {
     draft.species = post.species ?? "";
     draft.weight = post.weight?.toString() ?? "";
     draft.location = post.location ?? "";
-    draft.catchDate = post.catchDate ?? "";
+    draft.eventDate = post.eventDate ?? "";
     draft.imageAltText = post.imageAltText ?? "";
     state.value = "ready";
   } catch (err) {
@@ -126,17 +127,17 @@ if (user) {
 
 function validate() {
   const errors: Record<string, string[]> = {};
-  if (!draft.text.trim()) errors.text = ["Write a few words about your catch."];
+  if (!draft.text.trim()) errors.text = ["Write a few words to share."];
   if (!draft.visibility) errors.visibility = ["Choose who can see this post."];
   if (file.value && file.value.size > 5 * 1024 * 1024)
     errors.image = ["Choose a file up to 5 MiB."];
   if (hasImage.value && !draft.imageAltText.trim())
-    errors.imageAltText = ["Describe the catch in the photo."];
+    errors.imageAltText = ["Describe what’s in the photo."];
   const date = formRef.value?.querySelector<HTMLInputElement>("#post-date");
   if (date?.validity.badInput) {
-    errors.catchDate = ["Enter a complete catch date."];
-  } else if (draft.catchDate && new Date(draft.catchDate + "T00:00:00") > new Date()) {
-    errors.catchDate = ["Choose today or an earlier date."];
+    errors.eventDate = ["Enter a complete date."];
+  } else if (draft.eventDate && new Date(draft.eventDate + "T00:00:00") > new Date()) {
+    errors.eventDate = ["Choose today or an earlier date."];
   }
   return errors;
 }
@@ -175,6 +176,10 @@ async function submit() {
   } finally {
     saving.value = false;
   }
+  // Reveal any invalid catch field before moving focus to it.
+  if (catchDetails.value && (fieldErrors.value.species || fieldErrors.value.weight)) {
+    catchDetails.value.open = true;
+  }
   await focusFirstError();
 }
 
@@ -202,7 +207,7 @@ function reload() {
         <FormField
           id="post-text"
           v-model="draft.text"
-          label="Catch story"
+          label="What would you like to share?"
           required
           multiline
           :maxlength="2000"
@@ -210,12 +215,15 @@ function reload() {
         />
 
         <section aria-labelledby="photo-heading">
-          <h2 id="photo-heading"><Camera :size="20" aria-hidden="true" /> Catch photo</h2>
+          <h2 id="photo-heading">
+            <Camera :size="20" aria-hidden="true" /> Photo
+            <span class="field__required">(optional)</span>
+          </h2>
           <img
             v-if="imageUrl && !imageFailed"
             :key="imageUrl"
             :src="imageUrl"
-            :alt="draft.imageAltText.trim() || 'Preview of your catch photo'"
+            :alt="draft.imageAltText.trim() || 'Photo preview'"
             @error="imageFailed = true"
           />
           <p v-if="imageFailed" role="alert">Photo preview unavailable.</p>
@@ -255,18 +263,37 @@ function reload() {
             id="post-alt"
             v-model="draft.imageAltText"
             label="Photo description"
-            hint="Describe the catch for people who can’t see the photo."
+            hint="Describe what’s in the photo for people who can’t see it."
             required
             :maxlength="250"
             :errors="errorsFor('imageAltText')"
           />
         </section>
 
-        <section aria-labelledby="details-heading">
-          <h2 id="details-heading">
+        <section aria-label="Date and location" class="pair">
+          <FormField
+            id="post-date"
+            v-model="draft.eventDate"
+            label="Date"
+            type="date"
+            hint="When did this happen?"
+            :errors="errorsFor('eventDate')"
+          />
+          <FormField
+            id="post-location"
+            v-model="draft.location"
+            label="Location"
+            hint="Everyone who can see this post can read this location."
+            :maxlength="120"
+            :errors="errorsFor('location')"
+          />
+        </section>
+
+        <details ref="catchDetails" :open="!!(original?.species || original?.weight)">
+          <summary>
             <Fish :size="20" aria-hidden="true" /> Catch details
             <span class="field__required">(optional)</span>
-          </h2>
+          </summary>
           <div class="pair">
             <FormField
               id="post-species"
@@ -283,22 +310,7 @@ function reload() {
               :errors="errorsFor('weight')"
             />
           </div>
-          <FormField
-            id="post-date"
-            v-model="draft.catchDate"
-            label="Catch date"
-            type="date"
-            :errors="errorsFor('catchDate')"
-          />
-          <FormField
-            id="post-location"
-            v-model="draft.location"
-            label="Location"
-            hint="Everyone who can see this post can read this location."
-            :maxlength="120"
-            :errors="errorsFor('location')"
-          />
-        </section>
+        </details>
 
         <section aria-label="Sharing">
           <p v-if="profileFailed" class="field__hint" role="alert">
@@ -337,23 +349,36 @@ function reload() {
   max-width: 36rem;
 }
 .fields,
-section {
+section,
+.pair {
   display: grid;
   gap: 1rem;
   min-width: 0;
 }
 .pair {
-  display: grid;
-  gap: 1rem;
+  align-items: start;
 }
 .fields {
   margin: 0;
   padding: 0;
   border: none;
 }
-section {
+section,
+details {
   border-top: 1px solid #d6dae0;
   padding-top: 1rem;
+}
+summary {
+  cursor: pointer;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+summary svg {
+  vertical-align: middle;
+  margin-right: 0.25rem;
+}
+details .pair {
+  margin-top: 1rem;
 }
 h2 {
   display: flex;

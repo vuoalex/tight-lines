@@ -12,7 +12,7 @@ namespace TightLines.Web.Services;
 public enum ImagePurpose
 {
     Avatar,
-    Catch
+    Post
 }
 
 public sealed class ImageValidationException(string message) : Exception(message);
@@ -46,7 +46,7 @@ public static class ImageProcessor
         var maxSide = purpose switch
         {
             ImagePurpose.Avatar => 256,
-            ImagePurpose.Catch => 2048,
+            ImagePurpose.Post => 2048,
             _ => throw new ArgumentOutOfRangeException(nameof(purpose)),
         };
 

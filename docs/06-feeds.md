@@ -1,21 +1,21 @@
 # Feature Spec: Gallery, Personal Feed & Profile Posts
 
-Sprint 2 · [Project plan](project-plan.md) · [Social relationships](03-social.md) · [Catch posts](04-posts.md)
+Sprint 2 · [Project plan](project-plan.md) · [Social relationships](03-social.md) · [Posts](04-posts.md)
 
 ## 1. Scope and decisions
 
-Guests and members browse approved Public catch photos in the gallery. Members see catches from friends and people they follow in their personal feed. Each profile shows that angler's catches to viewers with access. All three lists share a post card, paging and the visibility query from [04-posts §2](04-posts.md).
+Guests and members browse approved Public photos in the gallery. Members see posts from friends and people they follow in their personal feed. Each profile shows that angler's posts to viewers with access. All three lists share a post card, paging and the visibility query from [04-posts §2](04-posts.md).
 
 | Decision | MVP behavior | Reason |
 |---|---|---|
 | Order | Newest first by publication time (`CreatedAt DESC, Id DESC`) in every list. | It is predictable, easy to test and already indexed. |
-| Own posts | Shown on the owner's profile. Only approved Public photos appear in the gallery. Leave own posts out of the personal feed. | The profile is the member's own catch log. |
+| Own posts | Shown on the owner's profile. Only approved Public photos appear in the gallery. Leave own posts out of the personal feed. | The profile is the member's own fishing log. |
 | Text-only posts | Eligible for the feed and profile lists. Never included in the gallery. | A Public text post is immediately accessible by direct link. The gallery is for photos. |
 | Paging | A cursor and 10 posts per page. The next page loads near the end of the list, with a **Load more** button as the fallback. | New posts cannot shift the pages. The button works without scrolling and doubles as retry. |
 | Layout | A responsive photo grid in the gallery. One column of full cards in the feed and on profiles. | The gallery is for browsing photos. Text-only and photo posts read well together in one column. |
 | Late approval | An approved photo post appears at its original publication time. | Follows the ordering in [04-posts §3](04-posts.md). Revisit in the moderation spec if reviews turn out to take days. |
 
-**Discovery after the MVP.** Keep `/feed` chronological and relationship-based, with no “For you” tab in the MVP. An Explore page could later surface Public posts from outside a member's network, including text-only catches.
+**Discovery after the MVP.** Keep `/feed` chronological and relationship-based, with no “For you” tab in the MVP. An Explore page could later surface Public posts from outside a member's network, including text-only posts.
 
 **Later.** Likes and comments belong in `05-interactions.md` and extend the card built here. Filtering by species or location is in the backlog. Defer thumbnails, user search, a “new posts” indicator and automatic refresh until after the MVP.
 
@@ -25,7 +25,7 @@ Every list starts from `VisiblePosts` and narrows the result before paging. Chec
 
 | List | Contains | Access to the list |
 |---|---|---|
-| Gallery | Active Public posts with an approved catch photo, excluding authors blocked in either direction | Everyone |
+| Gallery | Active Public posts with an approved photo, excluding authors blocked in either direction | Everyone |
 | Personal feed | Visible posts by people the viewer follows and by accepted friends | Members |
 | Profile posts | Visible posts by that author | Anyone who can see the full profile |
 
@@ -98,7 +98,7 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 
 | Route | View | Access | Heading |
 |---|---|---|---|
-| `/` | Approved Public catch photos, replacing the API health page | Everyone | Public gallery |
+| `/` | Approved Public photos, replacing the API health page | Everyone | Public gallery |
 | `/feed` | Personal feed | `requiresAuth` | Your feed |
 | `/u/:handle` | Post list below the existing profile | Full profile access required for the list | Posts (`<h2>`) |
 
@@ -111,8 +111,8 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 ### Post card
 
 * Lay the gallery out as a CSS grid with one column on phones and up to three on wider screens. Fill it row by row so that visual order matches keyboard order. All photos use the same box, which keeps the rows even.
-* Use an `<article>` with a heading that links to the post. Combine the species (or “Catch” when absent) with the author, such as “Pike by Alice”. Use `<h2>` in the gallery and feed, and `<h3>` on profiles.
-* In the gallery, show only the approved photo, the heading and the author link. Open the post for the full story and catch details. In the feed and on profiles, show the avatar, author link, publication time, edited indicator, text, optional photo and any catch details.
+* Use an `<article>` with a heading that links to the post. Combine the species (or “Post” when absent) with the author, such as “Pike by Alice”. Use `<h2>` in the gallery and feed, and `<h3>` on profiles.
+* In the gallery, show only the approved photo, the heading and the author link. Open the post for the full story and optional details. In the feed and on profiles, show the avatar, author link, publication time, edited indicator, text, optional photo, date, location and any catch details.
 * Clamp long stories to about six lines with CSS. When the story is truncated, show a visible **Read more** cue that opens the full post through the existing post link.
 * Give the photo a fixed `aspect-ratio` with `object-fit: contain`, its alt text and `loading="lazy"`. The fixed box stops the page from jumping while photos load. If a photo fails, show its description.
 * Stretch the heading link over the photo instead of adding a second link to the same page.
@@ -128,9 +128,9 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 
 | Empty list | Message and next step |
 |---|---|
-| Gallery | “No public catch photos yet.” Link to **New post** or **Register**. |
-| Feed | “Your feed is empty. Follow people or add friends to see their catches here.” Link **Browse the gallery** to `/` and **View your catches** to the member's profile. |
-| Own profile | “You haven’t logged a catch yet.” Link to **New post**. |
+| Gallery | “No public photos yet.” Link to **New post** or **Register**. |
+| Feed | “Your feed is empty. Follow people or add friends to see their posts here.” Link **Browse the gallery** to `/` and **View your posts** to the member's profile. |
+| Own profile | “You haven’t posted yet.” Link to **New post**. |
 | Someone else's profile | “No posts to show.” |
 
 ### Back navigation
@@ -149,7 +149,7 @@ Clear all stored lists when the signed-in user changes, and after any successful
 
 Update these together with the implementation.
 
-* **[Project plan](project-plan.md).** Describe the gallery as approved Public catch photos throughout. Add `GET /api/profiles/{handle}/posts` in §5.
+* **[Project plan](project-plan.md).** Describe the gallery as approved Public photos throughout. Add `GET /api/profiles/{handle}/posts` in §5.
 * **[02-profiles](02-profiles.md) and [03-social](03-social.md).** Limit the gallery examples to approved Public photos.
 * **[04-posts](04-posts.md).** Clarify the photo requirement for gallery inclusion in §2 and add `avatarUrl` to the post response's `author` in §5.
 * **[01-auth](01-auth.md).** Change the default destination after login and registration from `/` to `/feed`, including in the manual check for unsafe redirects.

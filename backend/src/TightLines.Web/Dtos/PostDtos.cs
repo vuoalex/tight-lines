@@ -18,7 +18,7 @@ public sealed record PostResponse(
     string? Species,
     decimal? Weight,
     string? Location,
-    DateOnly? CatchDate,
+    DateOnly? EventDate,
     string? ImageUrl,
     string? ImageAltText,
     DateTimeOffset CreatedAt,

@@ -1,16 +1,16 @@
-# Feature Spec: Catch Posts & Images
+# Feature Spec: Posts & Images
 
 Sprint 2 · [Project plan](project-plan.md) · [Profiles](02-profiles.md) · [Social relationships](03-social.md)
 
 ## 1. Scope and decisions
 
-An angler can log a catch, share it with a chosen audience, edit it later, and delete it. Each post has text, a visibility level, optional catch details and up to one photo. A member can keep a private fishing log even with a public profile.
+An angler can share any part of a fishing trip, from a catch to a campfire by the lake. Every post has text and a chosen audience. Date, location, a single photo, species and weight are all optional. A member can keep a private fishing log even with a public profile.
 
 | Decision | MVP behavior | Reason |
 |---|---|---|
 | Default audience | Preselect the author's current profile visibility for each new post. Allow an override. | The editor starts with the audience the angler chose in Settings. |
 | Avatars | Show avatars to guests and members at every profile visibility level. Honor blocks in either direction. | The avatar identifies the angler alongside the handle on full and restricted profiles. |
-| Pending or rejected Public photo | Use the author's current profile audience for the whole post, capped at Followers. | Friends and followers can see eligible catches during review without releasing them to the gallery or guests. |
+| Pending or rejected Public photo | Use the author's current profile audience for the whole post, capped at Followers. | Friends and followers can see eligible posts during review without releasing them to the gallery or guests. |
 | Editing an approved post | Keep approval while the same image stays Public. Replacing it or moving an image post back to Public starts a new review. | Correcting a weight or description should be immediate. Approval belongs to the reviewed photo. |
 | Upload | Submit the post and photo in one multipart form. | A failed photo upload cannot accidentally publish a text-only Public post. |
 | Image limits | One static JPEG, PNG or WebP up to 5 MiB and 24 megapixels. Store a resized WebP with metadata removed. | Bound processing and storage, and protect fishing spots recorded by phone cameras. |
@@ -22,7 +22,7 @@ This spec covers post details, the editor, protected image reads and a small ava
 Use the same decision for `GET /api/posts/{id}` and `GET /api/posts/{id}/image`. Re-evaluate it on every request. Knowing the post ID or having opened a photo before grants no access.
 
 1. **Moderation comes first.** Only `Active` posts are available through normal routes. Return `404` for `AutoHidden` and `Removed`, including for the author. Normal edits cannot restore them. Admin review will have its own authorized routes.
-2. **Determine the current audience.** Normally use the post's own visibility. For a Public photo marked `Pending` or `Rejected`, use the temporary audience below for the entire post, including its text, catch details and image. Require `NotRequired` for posts without a photo and for non-public posts. Reject inconsistent or unknown states.
+2. **Determine the current audience.** Normally use the post's own visibility. For a Public photo marked `Pending` or `Rejected`, use the temporary audience below for the entire post, including its text, date, location, catch details and image. Require `NotRequired` for posts without a photo and for non-public posts. Reject inconsistent or unknown states.
 3. **Check access** with `VisibilityRules.CanView(currentAudience, viewer)`. The owner qualifies. If the viewer blocked the author or the author blocked the viewer, return `404`. Admins use the same rules as members here.
 4. **For image reads**, also require an image key and a readable file. Return `404` for a missing image. Never send the key, original filename or disk path to the browser.
 
@@ -43,7 +43,7 @@ The table assumes no block. A pending friendship grants no access. A follower is
 
 **During review and after rejection.** Keep `Post.Visibility = Public` and calculate the temporary audience from the current profile on each read. If Alice changes her profile from Friends to Private, even her friends lose access to these posts. Switching back restores it. With a Public or Followers profile, any unblocked member can gain access by following Alice immediately. Guests cannot see the post until a moderator approves the photo. Revisit the treatment of rejected photos when building the moderation queue in Sprint 3.
 
-**After approval.** The author's profile no longer limits the post. If Alice has a Private profile, a guest with the link sees her approved Public catch, handle, display name and avatar. Her bio and profile post list stay hidden. A signed-in viewer blocked by Alice gets `404` for the post, photo and avatar. A signed-out visitor still has guest access to Public content.
+**After approval.** The author's profile no longer limits the post. If Alice has a Private profile, a guest with the link sees her approved Public post, handle, display name and avatar. Her bio and profile post list stay hidden. A signed-in viewer blocked by Alice gets `404` for the post, photo and avatar. A signed-out visitor still has guest access to Public content.
 
 **Later lists and interactions.** The gallery shows only Public posts with an approved photo. It excludes text-only posts, and all pending and rejected photos, even for the author. Personal feeds and direct links use the table above. A profile list also requires access to the profile. Other viewers lose access to existing likes and comments whenever the post becomes unavailable to them. Follow [03-social §6](03-social.md) for identity and count rules.
 
@@ -62,11 +62,11 @@ Trim outer whitespace and preserve line breaks in post text. Treat blank optiona
 | `species` | Optional free text, up to 80 characters. |
 | `weight` | Optional kilograms, greater than zero, up to 9,999.999 kg. Accept up to three decimals and reject excess precision. Use a decimal point on the wire. |
 | `location` | Optional free text, up to 120 characters. Show a reminder that everyone who sees the post can read this field. Never fill it from the image. |
-| `catchDate` | Optional calendar date, `YYYY-MM-DD`. Preserve the chosen day without time-zone conversion. Reject invalid dates and dates after today in the angler's local calendar in the UI. |
+| `eventDate` | Optional calendar date, `YYYY-MM-DD`. Preserve the chosen day without time-zone conversion. Reject invalid dates and dates after today in the angler's local calendar in the UI. |
 | `image` | Optional single file, subject to §4. |
-| `imageAltText` | Required when the resulting post has a photo. Use 1–250 characters describing the catch. Clear when removing the photo. |
+| `imageAltText` | Required when the resulting post has a photo. Use 1–250 characters describing the photo. Clear when removing the photo. |
 
-The server validates the calendar date independently. Allow up to tomorrow UTC to accommodate anglers ahead of UTC without collecting their time zone. The catch date never changes the publication order.
+The server validates the calendar date independently. Allow up to tomorrow UTC to accommodate anglers ahead of UTC without collecting their time zone. The event date never changes the publication order.
 
 ### Image actions and review
 
@@ -95,7 +95,7 @@ Rejection applies to public distribution of the image. The author can replace it
 
 Add a `Post` entity and one `AddPosts` migration. Use the existing snake_case and string enum conventions.
 
-* `Id` is an integer key. `AuthorId` references `users.id` and comes from the authenticated identity. Store the fields above with `Weight` as `numeric(7,3)` and `CatchDate` as a nullable PostgreSQL `date`.
+* `Id` is an integer key. `AuthorId` references `users.id` and comes from the authenticated identity. Store the fields above with `Weight` as `numeric(7,3)` and `EventDate` as a nullable PostgreSQL `date`.
 * Store nullable `ImageKey` and `ImageAltText` together. Enforce their pairing, positive weight when present, and the valid combinations of visibility, photo presence and review status in PostgreSQL.
 * Set `ModerationStatus` to `Active` on create. Only moderation code can change it. Set `CreatedAt` in UTC, leave `UpdatedAt` null until the first author edit, and preserve `CreatedAt` through edits. Order future lists by `CreatedAt DESC, Id DESC` to break ties. Index those columns globally and with `AuthorId` first.
 * Use an integer `Version` starting at 1 as an EF concurrency token. Require the version the owner last read on update and delete. Increment on every post update, including future review decisions. A stale write returns `409` while the post is still available to the owner. Likes, comments and reads leave the post version unchanged.
@@ -107,11 +107,11 @@ Sprint 3 review actions must send the version the moderator actually viewed. If 
 
 ## 4. Image processing and storage
 
-Keep ImageSharp in `TightLines.Web`, with its version pinned in `backend/Directory.Packages.props`. Share the processing code between avatar and catch uploads. Keep `IImageStorageService` responsible for storing, opening and deleting files under `Storage:UploadsPath` outside `wwwroot`.
+Keep ImageSharp in `TightLines.Web`, with its version pinned in `backend/Directory.Packages.props`. Share the processing code between avatar and post uploads. Keep `IImageStorageService` responsible for storing, opening and deleting files under `Storage:UploadsPath` outside `wwwroot`.
 
 1. Authenticate and check ownership before processing. Limit multipart requests to 6 MiB including form overhead and each image to 5 MiB (5,242,880 bytes). Reject empty files. Determine the format from the bytes and reject corrupt, unsupported or multi-frame content. Ignore the submitted filename and MIME type when choosing how to decode and store the file.
 2. Check dimensions before full decoding. Require at most 24,000,000 pixels and 10,000 pixels on either side. Use bounded decoding and stop on cancellation.
-3. Apply orientation before stripping metadata. Fit the image inside 2,048 × 2,048 pixels for catches or 256 × 256 for avatars. Keep aspect ratio and avoid upscaling. Encode a new WebP at quality 85 without EXIF, GPS, XMP, IPTC or embedded thumbnails. Persist only this output with a generated `.webp` key.
+3. Apply orientation before stripping metadata. Fit the image inside 2,048 × 2,048 pixels for post photos or 256 × 256 for avatars. Keep aspect ratio and avoid upscaling. Encode a new WebP at quality 85 without EXIF, GPS, XMP, IPTC or embedded thumbnails. Persist only this output with a generated `.webp` key.
 4. Save the new file before committing the database change. On a confirmed rollback or stale write, delete only the new file. After a successful replacement, removal or post deletion, delete the superseded file. If the commit outcome is uncertain, log the failure and leave both files in place. This can leave an unused file on disk, but protects the image the database still references.
 5. Log cleanup failures for retry without turning a committed save into a failed response. Keep orphaned files unreachable through the API. A scheduled cleanup job can wait until after the MVP.
 
@@ -139,7 +139,7 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 
 **Form protection.** The JSON-only assumption in [01-auth §2](01-auth.md) changes for multipart writes. Register ASP.NET Core antiforgery with `AddAntiforgery` and run `UseAntiforgery` after authentication and authorization. An authenticated `GET /api/auth/antiforgery` uses `GetAndStoreTokens` and returns `{ requestToken }` with `Cache-Control: no-store`. Fetch a fresh token before submitting a form and send it in the configured `X-CSRF-TOKEN` header with the same-origin cookie. Validate it on post and avatar form submissions, including text-only forms. See [ASP.NET Core antiforgery guidance](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
 
-**Response.** Return `id`, `author: { id, handle, displayName, avatarUrl }`, `isOwner`, `text`, `visibility`, `species`, `weight`, `location`, `catchDate`, `imageUrl`, `imageAltText`, `createdAt` and `updatedAt`. Use null for absent optional values. Only the owner receives `version` and `imageReviewStatus`. Use a relative API URL for the image. Keep the author summary independent of private profile fields.
+**Response.** Return `id`, `author: { id, handle, displayName, avatarUrl }`, `isOwner`, `text`, `visibility`, `species`, `weight`, `location`, `eventDate`, `imageUrl`, `imageAltText`, `createdAt` and `updatedAt`. Use null for absent optional values. Only the owner receives `version` and `imageReviewStatus`. Use a relative API URL for the image. Keep the author summary independent of private profile fields.
 
 **Failures.** Use the existing ProblemDetails conventions and camelCase form errors.
 
@@ -156,9 +156,10 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 
 * Add typed wrappers under `frontend/src/api/`. Pass `FormData` through `apiFetch` and let the browser supply the multipart boundary. Use relative image URLs in `<img>` elements.
 * **New post** (`/posts/new`) is available from the signed-in navigation. **Edit post** (`/posts/:id/edit`) uses the same editor populated from the owner response. Guard both routes and reject an edit view without ownership. Explain each audience, including that friends qualify for Followers posts and anyone can see a released Public post even if the profile is Private.
+* Show **Date** and **Location** on every post form. Place only **Species** and **Weight** in the optional **Catch details** section. Start it collapsed unless the post already has a species or weight. Expand it when either field has a validation error. Collapsing the section preserves both values.
 * Show the current image, a local preview for a replacement, and clear controls to remove or undo a selection. Require meaningful alt text when a photo will remain. Revoke preview URLs when replaced or unmounted. Before saving a Public photo that needs review, explain who can see it now and that anyone can see it after approval. In Settings, explain that changing profile visibility can change access to pending and rejected Public posts.
 * Prevent duplicate submits, keep input after validation errors and focus the first invalid field. On conflict, preserve the draft and offer to reload the latest version with a warning about discarding edits. Never silently retry a stale update.
-* **Post details** (`/posts/:id`) show the author link, text, catch details, photo with alt text, publication time and edited indicator. Only the owner sees **Edit**, **Delete**, the “Awaiting review” or “Photo rejected” label and recovery options. Refresh the image after replacement even when the path stays the same.
+* **Post details** (`/posts/:id`) show the author link, text, optional date, location and catch details, photo with alt text, publication time and edited indicator. Only the owner sees **Edit**, **Delete**, the “Awaiting review” or “Photo rejected” label and recovery options. Refresh the image after replacement even when the path stays the same.
 * After create or edit, navigate to the saved post. Confirm deletion and return to the owner's profile on success. Use a generic unavailable view for `404`. On logout, account change or post ID change, clear previous content and previews, then ignore responses for the old viewer or route.
 * Use explicit labels, visible “required” text, keyboard-accessible controls and visible focus. Announce success via `role="status"` and errors via `role="alert"`. Restore focus after canceling deletion.
 
@@ -172,7 +173,7 @@ Use TDD for the audience matrix, both block directions, moderation precedence an
 
 Add the shared processing code, antiforgery support and avatar endpoints. Test real JPEG, PNG and WebP files, orientation, removal of GPS metadata, output dimensions, malformed inputs, animation and limits. Verify missing or wrong-session tokens fail without saving a file. Verify guest avatar access across all profile levels and direct avatar denial for signed-in viewers after a block in either direction.
 
-### C. Web — `feat(posts): add catch posts and protected photo access`
+### C. Web — `feat(posts): add posts and protected photo access`
 
 Add the migration, reusable EF visibility query and post endpoints. Use `TightLinesWebFactory`, PostgreSQL, separate clients and isolated temporary uploads.
 
@@ -182,7 +183,7 @@ Add the migration, reusable EF visibility query and post endpoints. Use `TightLi
 4. Force a failed upload and a database failure after storage. Verify no partial post, no loss of the original photo and cleanup of the unused replacement. Verify a missing file returns `404`.
 5. Change profile visibility while a Public photo is pending or rejected. Verify the post and photo follow the current audience without changing the saved visibility or review status. Approve a pending photo and confirm guest access even on a Private profile.
 
-### D. Vue — `feat(posts): add the catch editor, post details and avatar controls`
+### D. Vue — `feat(posts): add the post editor, post details and avatar controls`
 
 Walk through the editor with the keyboard and two accounts. Start with a Friends profile. Verify the new editor preselects Friends, override it to Public and save with a photo. Confirm a friend can open the pending post and a guest cannot. Change the profile to Private and verify the friend loses access. Reopen the editor, check that Public is still selected, remove the photo and open the text as a guest. Check required alt text, upload errors, stale edits, logout during a request, delete confirmation and avatar fallback.
 

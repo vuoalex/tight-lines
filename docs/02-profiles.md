@@ -9,7 +9,7 @@
 * Route-change focus management in `router.afterEach` (project plan §7).
 
 **Out of scope (later sprints):**
-* Avatar upload and serving. These come **early in Sprint 2**, sharing the image validation helper with catch photo uploads. Avatars do **not** go through the moderation queue.
+* Avatar upload and serving. These come **early in Sprint 2**, sharing the image validation helper with post photo uploads. Avatars do **not** go through the moderation queue.
 * Follows, friendships and blocks (tables, endpoints, buttons). These come in Sprint 2. Until then the only relationship the API can detect is "viewer is the owner" (see §3).
 * The profile's list of posts (Sprint 2, together with posts).
 * The `/settings` sections for pending friend requests and blocked users (Sprint 2).

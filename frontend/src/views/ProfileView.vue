@@ -204,7 +204,7 @@ async function act(action: ProfileAction) {
         >
           <template #empty>
             <template v-if="profile.isOwner">
-              <p>You haven’t logged a catch yet.</p>
+              <p>You haven’t posted yet.</p>
               <RouterLink class="button" :to="{ name: 'new-post' }">New post</RouterLink>
             </template>
             <p v-else>No posts to show.</p>
