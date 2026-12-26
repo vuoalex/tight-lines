@@ -13,10 +13,12 @@ import { useFormErrors } from "@/composables/useFormErrors";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { pageStatus } from "@/router";
 import { useAuthStore } from "@/stores/auth";
+import { usePostListsStore } from "@/stores/postLists";
 
 const route = useRoute();
 const router = useRouter();
 const user = useAuthStore().user;
+const lists = usePostListsStore();
 const signal = usePageSignal();
 const id = route.params.id ? Number(route.params.id) : null;
 const original = ref<OwnPost | null>(null);
@@ -108,7 +110,12 @@ async function loadPost(postId: number) {
     draft.imageAltText = post.imageAltText ?? "";
     state.value = "ready";
   } catch (err) {
-    state.value = err instanceof ApiError && err.status === 404 ? "unavailable" : "error";
+    if (err instanceof ApiError && err.status === 404) {
+      state.value = "unavailable";
+      lists.removePost(postId);
+    } else {
+      state.value = "error";
+    }
   }
 }
 

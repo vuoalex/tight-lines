@@ -21,11 +21,15 @@ const ownerLabel = computed(() => {
 // CSS cuts long stories off after a number of lines, so the result depends on the card's width.
 const story = useTemplateRef("story");
 const truncated = ref(false);
-const observer = new ResizeObserver(() => {
+function checkTruncated() {
   if (story.value) truncated.value = story.value.scrollHeight > story.value.clientHeight;
-});
+}
+const observer = new ResizeObserver(checkTruncated);
 onMounted(() => {
-  if (story.value) observer.observe(story.value);
+  if (!story.value) return;
+  // Check at once as well. A restored list needs the final height before it can scroll.
+  checkTruncated();
+  observer.observe(story.value);
 });
 onBeforeUnmount(() => observer.disconnect());
 </script>

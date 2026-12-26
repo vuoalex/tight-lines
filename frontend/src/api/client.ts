@@ -40,6 +40,13 @@ export function setUnauthorizedHandler(handler: () => void) {
   unauthorizedHandler = handler;
 }
 
+let changeHandler: (() => void) | null = null;
+
+/** Registers what happens after every successful write, such as a follow or an edited post. */
+export function setChangeHandler(handler: () => void) {
+  changeHandler = handler;
+}
+
 /** `Handle` / `handle` → `handle`, so server validation and Identity errors share one key. */
 function normalizeKey(key: string): string {
   return key.charAt(0).toLowerCase() + key.slice(1);
@@ -100,6 +107,8 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
     }
     throw await toApiError(response);
   }
+
+  if (init.method && init.method !== "GET") changeHandler?.();
 
   if (response.status === 204) {
     return undefined as T;

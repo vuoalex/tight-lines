@@ -9,10 +9,12 @@ import { ApiError } from "@/api/client";
 import { getProfile, type Profile } from "@/api/profiles";
 import * as social from "@/api/social";
 import { useAuthStore } from "@/stores/auth";
+import { usePostListsStore } from "@/stores/postLists";
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const lists = usePostListsStore();
 const handle = computed(() => String(route.params.handle));
 
 const profile = ref<Profile | null>(null);
@@ -57,18 +59,28 @@ async function load(current: number) {
 // Invalidate both reads and pending actions when the viewer or the profile changes.
 watch(
   [handle, () => auth.user?.id],
-  () => {
+  async () => {
     profile.value = null;
     state.value = "loading";
     busy.value = false;
     status.value = "";
     errorMessage.value = "";
     recheckedProfile = false;
-    void load(++generation);
+    showPosts.value = false;
+    const current = ++generation;
+    await load(current);
+    if (current !== generation || showPosts.value) return;
+    // Back left the focus to a saved list, but this viewer can no longer open it.
+    if (lists.takeSaved()) await focusHeadingIfLost();
   },
   { immediate: true },
 );
 onBeforeUnmount(() => generation++);
+
+async function focusHeadingIfLost() {
+  await nextTick();
+  if (document.activeElement === document.body) heading.value?.focus();
+}
 
 // The viewer probably lost access after the profile loaded, so check the profile again.
 // If the posts are still missing after that, leave the next attempt to "Try again" in the list.
@@ -81,9 +93,7 @@ async function onPostsNotFound() {
   const current = generation;
   showPosts.value = false;
   await load(current);
-  if (current !== generation) return;
-  await nextTick();
-  if (document.activeElement === document.body) heading.value?.focus();
+  if (current === generation) await focusHeadingIfLost();
 }
 
 async function act(action: ProfileAction) {
@@ -138,8 +148,7 @@ async function act(action: ProfileAction) {
   } finally {
     if (current === generation) {
       busy.value = false;
-      await nextTick();
-      if (document.activeElement === document.body) heading.value?.focus();
+      await focusHeadingIfLost();
     }
   }
 }

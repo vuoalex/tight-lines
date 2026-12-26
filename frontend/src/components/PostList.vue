@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { useRouter } from "vue-router";
 import { ApiError } from "@/api/client";
 import { getPostPage, type PostListPath } from "@/api/feeds";
 import type { Post } from "@/api/posts";
 import PostCard from "@/components/PostCard.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
+import { focusPageHeading } from "@/router/focusPageHeading";
+import { usePostListsStore } from "@/stores/postLists";
 
-// Give this component a new key to clear it and start again from the first page.
+// Back shows the saved list for that history entry. Otherwise the list starts from the first page.
+// Give this component a new key to clear it and start again.
 const props = defineProps<{ list: PostListPath; headingLevel: 2 | 3; photoGrid?: boolean }>();
 const emit = defineEmits<{ notFound: [] }>();
 
+const lists = usePostListsStore();
+const listId = lists.currentId;
+const changeCount = lists.changeCount;
+const saved = lists.takeSaved();
+
 const signal = usePageSignal();
-const posts = shallowRef<Post[]>([]);
-const nextCursor = ref<string | null>(null);
+const posts = shallowRef<Post[]>(saved?.posts ?? []);
+const nextCursor = ref<string | null>(saved?.nextCursor ?? null);
 const loading = ref(false);
-const loaded = ref(false);
-const failed = ref(false);
+const loaded = ref(saved !== null);
+const failed = ref(saved?.failed ?? false);
 const status = ref("");
 const cards = useTemplateRef("cards");
 const moreButton = useTemplateRef("moreButton");
@@ -41,7 +50,7 @@ async function load(manual: boolean) {
     if (manual || (buttonHadFocus && !page.nextCursor)) {
       await nextTick();
       const firstNewPost = page.items[0];
-      if (firstNewPost) focusPost(firstNewPost.id);
+      if (firstNewPost) findPostLink(firstNewPost.id)?.focus();
       else end.value?.focus();
     }
   } catch (error) {
@@ -64,8 +73,8 @@ function describe(count: number) {
   return count === 1 ? "1 more post loaded." : `${count} more posts loaded.`;
 }
 
-function focusPost(id: number) {
-  cards.value?.querySelector<HTMLElement>(`[data-post-link="${id}"]`)?.focus();
+function findPostLink(id: number | null) {
+  return cards.value?.querySelector<HTMLElement>(`[data-post-link="${id}"]`);
 }
 
 // Load the next page shortly before the button scrolls into view.
@@ -86,7 +95,32 @@ watch(
 );
 onBeforeUnmount(() => observer.disconnect());
 
-void load(false);
+// Save the list just before another page replaces it, while its scroll position is still known.
+const stopSaving = useRouter().beforeResolve((to, from) => {
+  // Back must load fresh data if something changed after this list was loaded.
+  if (!loaded.value || lists.changeCount !== changeCount) return;
+  lists.save({
+    id: listId,
+    path: from.path,
+    posts: posts.value,
+    nextCursor: nextCursor.value,
+    failed: failed.value,
+    scrollTop: window.scrollY,
+    openedPostId: to.name === "post" ? Number(to.params.id) : null,
+  });
+});
+onBeforeUnmount(stopSaving);
+
+onMounted(async () => {
+  if (!saved) return load(false);
+
+  // Wait until the cards have their final height.
+  await nextTick();
+  window.scrollTo(0, saved.scrollTop);
+  const openedLink = findPostLink(saved.openedPostId);
+  if (openedLink) openedLink.focus({ preventScroll: true });
+  else focusPageHeading({ preventScroll: true });
+});
 </script>
 
 <template>

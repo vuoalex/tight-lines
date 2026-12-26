@@ -3,7 +3,7 @@ import { computed, useTemplateRef } from "vue";
 import { RouterView, useRoute } from "vue-router";
 import AppNavbar from "@/components/AppNavbar.vue";
 import { useAuthStore } from "@/stores/auth";
-import { listRefreshes, pageStatus } from "@/router";
+import { listVisits, pageStatus } from "@/router";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -12,8 +12,8 @@ const main = useTemplateRef("main");
 // Discard viewer-specific forms, previews and pending requests on navigation or account changes.
 const viewKey = computed(() =>
   route.meta.requiresAuth || route.name === "post"
-    ? `${route.path}:${auth.user?.id}:${listRefreshes.value}`
-    : listRefreshes.value,
+    ? `${route.path}:${auth.user?.id}:${listVisits.value}`
+    : listVisits.value,
 );
 </script>
 

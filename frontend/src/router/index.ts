@@ -8,6 +8,8 @@ import {
 } from "vue-router";
 import GalleryView from "@/views/GalleryView.vue";
 import { useAuthStore } from "@/stores/auth";
+import { usePostListsStore } from "@/stores/postLists";
+import { focusPageHeading } from "./focusPageHeading";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -21,9 +23,13 @@ declare module "vue-router" {
 // Announce successful actions that navigate away from the original form.
 export const pageStatus = ref("");
 
-// Counts how often someone selected the link to the list they were already on.
-// App.vue then recreates the view, which loads the list again from the top.
-export const listRefreshes = ref(0);
+// Counts visits to list pages, including selecting the link to the current list.
+// App.vue recreates the view on each visit, so every history entry gets its own list.
+export const listVisits = ref(0);
+
+// PostList restores scroll positions. Without this, the browser could scroll the old page on Back
+// before its position is saved.
+history.scrollRestoration = "manual";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -113,21 +119,19 @@ router.beforeEach(async (to) => {
   }
 });
 
-// Moves focus to the new page's <h1> (falling back to <main>)
-function focusPageHeading() {
-  const target = document.querySelector<HTMLElement>("main h1") ?? document.getElementById("main");
-  if (!target) return;
-  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-  target.focus();
-}
-
 router.afterEach((to, from, failure) => {
+  const samePage = isNavigationFailure(failure, NavigationFailureType.duplicated);
+  // Still on the old page, for example because a double-click started the navigation again.
+  if (failure && !samePage) return;
+
   pageStatus.value = "";
-  const isList = to.name === "gallery" || to.name === "feed" || to.name === "profile";
-  if (isList && isNavigationFailure(failure, NavigationFailureType.duplicated)) {
-    listRefreshes.value++;
-  }
   document.title = `${to.meta.title} – Tight Lines`;
+
+  if (to.name === "gallery" || to.name === "feed" || to.name === "profile") {
+    listVisits.value++;
+    // PostList moves focus itself when it restores a list.
+    if (usePostListsStore().openPage(to.path, samePage)) return;
+  }
 
   // On the first page load the browser already starts at the top; don't move focus.
   if (from === START_LOCATION) return;

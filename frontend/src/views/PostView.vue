@@ -10,10 +10,12 @@ import PostUnavailable from "@/components/PostUnavailable.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { pageStatus } from "@/router";
 import { useAuthStore } from "@/stores/auth";
+import { usePostListsStore } from "@/stores/postLists";
 
 const router = useRouter();
 const id = Number(useRoute().params.id);
 const viewer = useAuthStore().user;
+const lists = usePostListsStore();
 const signal = usePageSignal();
 const post = ref<Post | null>(null);
 const state = ref<"loading" | "ready" | "unavailable" | "error">("loading");
@@ -41,8 +43,16 @@ async function load() {
     post.value = result;
     state.value = "ready";
   } catch (err) {
-    state.value = err instanceof ApiError && err.status === 404 ? "unavailable" : "error";
+    if (err instanceof ApiError && err.status === 404) showUnavailable();
+    else state.value = "error";
   }
+}
+
+// The post may still be in a saved list. Remove it, so that Back doesn't show it again.
+function showUnavailable() {
+  post.value = null;
+  state.value = "unavailable";
+  lists.removePost(id);
 }
 
 void load();
@@ -64,8 +74,7 @@ async function confirmDelete() {
   } catch (err) {
     if (signal.aborted) return;
     if (err instanceof ApiError && err.status === 404) {
-      post.value = null;
-      state.value = "unavailable";
+      showUnavailable();
     } else if (err instanceof ApiError && err.status === 409) {
       conflict.value = true;
       deleteError.value = "This post changed. Review the latest version before deleting it.";

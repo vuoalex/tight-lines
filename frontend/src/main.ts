@@ -4,8 +4,9 @@ import { createPinia } from "pinia";
 import "./assets/base.css";
 import App from "./App.vue";
 import router from "./router";
-import { setUnauthorizedHandler } from "./api/client";
+import { setChangeHandler, setUnauthorizedHandler } from "./api/client";
 import { useAuthStore } from "./stores/auth";
+import { usePostListsStore } from "./stores/postLists";
 
 const app = createApp(App);
 const pinia = createPinia();
@@ -22,5 +23,8 @@ setUnauthorizedHandler(() => {
     void router.replace({ name: "login", query: { redirect: current.fullPath } });
   }
 });
+
+// Any change can affect any list. Clearing them all is simpler and safer than working out which.
+setChangeHandler(() => usePostListsStore(pinia).clear());
 
 app.mount("#app");
