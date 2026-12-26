@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TightLines.Web.Data;
+using TightLines.Web.Data.Entities;
 using TightLines.Web.Dtos;
 
 namespace TightLines.Web.Endpoints;
@@ -16,6 +17,9 @@ public static class InteractionEndpoints
         post.MapPost("/like", Like).RequireAuthorization();
         post.MapDelete("/like", Unlike).RequireAuthorization();
         post.MapGet("/likes", GetLikes);
+        post.MapGet("/comments", GetComments);
+        post.MapPost("/comments", AddComment).RequireAuthorization();
+        post.MapDelete("/comments/{commentId:int}", DeleteComment).RequireAuthorization();
         return post;
     }
 
@@ -119,4 +123,113 @@ public static class InteractionEndpoints
         var nextCursor = rows.Count > PageSize ? PageCursor.After(rows[PageSize - 1].CreatedAt, items[^1].Id) : null;
         return Results.Ok(new LikerPage(items, nextCursor, counts.All, counts.All - counts.Identifiable));
     }
+
+    private static async Task<IResult> GetComments(int id, string? cursor, ClaimsPrincipal user, AppDbContext db,
+        CancellationToken ct)
+    {
+        var viewerId = user.ViewerId();
+        if (!await db.VisiblePosts(viewerId).AnyAsync(p => p.Id == id, ct))
+        {
+            return PostEndpoints.Missing();
+        }
+
+        var comments = db.VisibleComments(viewerId).Where(c => c.PostId == id);
+        var page = comments;
+        if (cursor is not null)
+        {
+            if (!PageCursor.TryParse(cursor, out var last))
+            {
+                return PageCursor.Invalid();
+            }
+
+            var (at, commentId) = last;
+            page = page.Where(c => EF.Functions.LessThan(
+                ValueTuple.Create(c.CreatedAt, c.Id), ValueTuple.Create(at, commentId)));
+        }
+
+        // One extra row shows whether there is another page.
+        var rows = await ToPostComments(page
+            .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
+            .Take(PageSize + 1), viewerId).ToListAsync(ct);
+
+        var items = rows.Take(PageSize).ToArray();
+        var nextCursor = rows.Count > PageSize ? PageCursor.After(items[^1].CreatedAt, items[^1].Id) : null;
+        return Results.Ok(new CommentPage(items, nextCursor, await comments.CountAsync(ct)));
+    }
+
+    private static async Task<IResult> AddComment(int id, AddCommentRequest request, ClaimsPrincipal user,
+        AppDbContext db, CancellationToken ct)
+    {
+        if (user.ViewerId() is not int viewerId)
+        {
+            return Results.Unauthorized();
+        }
+        if (!await db.VisiblePosts(viewerId).AnyAsync(p => p.Id == id, ct))
+        {
+            return PostEndpoints.Missing();
+        }
+
+        var body = request.Body?.Trim() ?? string.Empty;
+        if (body.Length is 0 or > Comment.MaxBodyLength)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["body"] = [$"Write a comment of 1 to {Comment.MaxBodyLength} characters."],
+            });
+        }
+
+        var comment = new Comment { PostId = id, AuthorId = viewerId, Body = body };
+        db.Comments.Add(comment);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            // The post was deleted after the access check.
+            return PostEndpoints.Missing();
+        }
+
+        var saved = await ToPostComments(db.Comments.Where(c => c.Id == comment.Id), viewerId)
+            .SingleOrDefaultAsync(ct);
+        return saved is null
+            ? PostEndpoints.Missing()
+            : Results.Json(new AddCommentResponse(saved, await CountComments(id, viewerId, db, ct)),
+                statusCode: StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> DeleteComment(int id, int commentId, ClaimsPrincipal user, AppDbContext db,
+        CancellationToken ct)
+    {
+        if (user.ViewerId() is not int viewerId)
+        {
+            return Results.Unauthorized();
+        }
+        if (!await db.VisiblePosts(viewerId).AnyAsync(p => p.Id == id, ct))
+        {
+            return PostEndpoints.Missing();
+        }
+
+        // Same permission as CanDelete in ToPostComments.
+        var deleted = await db.VisibleComments(viewerId)
+            .Where(c => c.Id == commentId && c.PostId == id &&
+                        (c.AuthorId == viewerId || c.Post.AuthorId == viewerId))
+            .ExecuteDeleteAsync(ct);
+        return deleted == 0
+            ? Results.Problem(statusCode: 404, title: "Comment not found.")
+            : Results.Ok(new DeleteCommentResponse(await CountComments(id, viewerId, db, ct)));
+    }
+
+    private static Task<int> CountComments(int postId, int viewerId, AppDbContext db, CancellationToken ct) =>
+        db.VisibleComments(viewerId).CountAsync(c => c.PostId == postId, ct);
+
+    private static IQueryable<PostComment> ToPostComments(IQueryable<Comment> comments, int? viewerId) =>
+        comments.Select(c => new PostComment(
+            c.Id,
+            new PostAuthor(c.AuthorId, c.Author.UserName!, c.Author.DisplayName,
+                AvatarEndpoints.Url(c.Author.UserName!, c.Author.AvatarKey)),
+            c.Body,
+            c.CreatedAt,
+            c.AuthorId == viewerId || c.Post.AuthorId == viewerId));
 }

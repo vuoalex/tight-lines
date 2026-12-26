@@ -186,7 +186,7 @@ Cover repeated writes, guest reads and denied writes. Check the profile audience
 
 ### C. Web — `feat(comments): add paged discussions and comment deletion`
 
-Test body boundaries, signed comments from Private profiles, both permitted deleters, an unrelated member and a mismatched post ID. Verify that a block between the viewer and the commenter hides the comment only from that viewer. Verify that a block between the post owner and the commenter, in either direction, hides it from guests and other members too, in pages and counts, and leaves the like count unchanged. The owner can't delete it while it is hidden. Unblocking restores it. Exercise equal timestamps, a deleted cursor row and lost post access between pages.
+Test rejected blank and overlong comments, signed comments from Private profiles, both permitted deleters and an unrelated member. Verify that a block between the viewer and the commenter hides the comment only from that viewer. Verify that a block between the post owner and the commenter, in either direction, hides it from guests and other members too, in pages and counts, and leaves the like count unchanged. The owner can't delete it while it is hidden. Unblocking restores it. Check paging, and that losing access to the post closes its comments.
 
 ### D. Web and Vue — `feat(interactions): show post counts and like controls`
 

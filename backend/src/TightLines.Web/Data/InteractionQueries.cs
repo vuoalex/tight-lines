@@ -30,4 +30,24 @@ internal static class InteractionQueries
                               friends.Contains(like.UserId))))
                select like;
     }
+
+    /// <summary>
+    /// Comments this viewer may see. Use it for lists, counts and deletion alike, so that they always agree.
+    /// Check access to the post separately.
+    /// </summary>
+    public static IQueryable<Comment> VisibleComments(this AppDbContext db, int? viewerId)
+    {
+        // A block with the post owner hides the comment from everyone. Otherwise a commenter could block the owner
+        // to keep a comment on the post that the owner can neither see nor delete.
+        var comments = db.Comments.Where(c => !db.Blocks.Any(b =>
+            (b.BlockerId == c.AuthorId && b.BlockedId == c.Post.AuthorId) ||
+            (b.BlockerId == c.Post.AuthorId && b.BlockedId == c.AuthorId)));
+        if (viewerId is not int id)
+        {
+            return comments;
+        }
+
+        var blocked = db.BlockedInEitherDirection(id);
+        return comments.Where(c => !blocked.Contains(c.AuthorId));
+    }
 }
