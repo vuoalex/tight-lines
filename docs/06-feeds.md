@@ -143,7 +143,9 @@ On ordinary Back navigation, restore the loaded posts and reading position when 
 
 Clear all stored lists when the signed-in user changes, and after any successful relationship change, post save or deletion, profile save or avatar change. Going back after one of these loads fresh data from the top. Clearing everything is simpler and safer than working out which lists were affected.
 
-**Stale cards.** A cached card can remain visible until the next request. If `GET /api/posts/{id}` returns `404`, show the usual unavailable view and remove that ID from the cached lists. Keep their cursors and remaining cards. A missing image alone does not imply a missing post. No polling or extra requests on Back are needed to check individual cards.
+Likes and comments are the exception. They keep the stored lists and update the affected post in place. See [05-interactions §5](05-interactions.md#5-vue-behavior).
+
+**Stale cards.** A cached card can remain visible until the next request. If `GET /api/posts/{id}` returns `404`, show the usual unavailable view and remove that ID from the cached lists. Keep their cursors and remaining cards. If a like or comment request removes a card from the list on screen, move focus only if that card contained it, as described in [05-interactions §5](05-interactions.md#5-vue-behavior). A missing image alone does not imply a missing post. No polling or extra requests on Back are needed to check individual cards.
 
 ## 6. Changes to earlier specs
 

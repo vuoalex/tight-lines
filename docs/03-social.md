@@ -175,8 +175,10 @@ Apply these rules when implementing posts and feeds. No post queries or image en
 
 * Check post visibility independently from profile visibility. A profile post list requires access to the profile **and** to each listed post. Enforce blocks when serving posts and images, including direct URLs.
 * On Charlie's post, if Alice and Bob have a block in either direction, Bob cannot see Alice's comments. Exclude them from Bob's comment count. Keep the comments stored so they can reappear when both blocks are gone.
+* If Alice and Charlie, the post owner, have a block in either direction, hide Alice's comments on his posts from everyone, including guests, and from every count. This applies to comments only. See [05-interactions §2](05-interactions.md#2-who-can-see-what).
 * Alice's like still counts. Hide her identity from Bob, including her ID, handle, display name, and avatar. For other likers, show identities only when their full profile is visible to the viewer. Private profiles always contribute anonymously to others. Keep the viewer's own `likedByMe` available.
-* For example, six likes with two visible identities read “David, Emma and 4 others liked this post.” With no visible identities, show “6 people liked this post.” A preview limit must not change the anonymous count.
+* Cards and post details show only the number of likes. The liker dialog names the first two visible people. For example, six likes with two visible identities read “David, Emma and 4 others liked this post.” With no visible identities, show “6 people liked this post.”
+* “Others” counts everyone outside the two names. Show the anonymous count separately and include only identities hidden from the viewer. The two-name preview and paging must not change it.
 * Refresh affected feed data on relationship changes. Clear viewer-specific data on logout or account changes. Preserve loaded posts and reading position on ordinary Back navigation in the infinite-scrolling feeds.
 
 ## 7. Verification and implementation order
