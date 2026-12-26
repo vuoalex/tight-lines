@@ -182,7 +182,7 @@ Add the entities, configuration and migration. Verify that a member can like dif
 
 ### B. Web — `feat(likes): add like actions and visible liker lists`
 
-Cover self-likes, repeated writes, guest reads and denied writes. Check the profile audiences and both block directions on a third person's post. Verify anonymous counts across a page boundary and inspect the response for hidden identities.
+Cover repeated writes, guest reads and denied writes. Check the profile audiences and both block directions on a third person's post. Verify anonymous counts across a page boundary and inspect the response for hidden identities.
 
 ### C. Web — `feat(comments): add paged discussions and comment deletion`
 

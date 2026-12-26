@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using TightLines.Core.Enums;
+using TightLines.Web.Data.Entities;
 
 namespace TightLines.Web.Tests;
 
-/// <summary>HTTP helpers shared by the post and feed tests.</summary>
+/// <summary>Helpers shared by the post, feed and interaction tests.</summary>
 internal static class PostTestHelpers
 {
     /// <summary>Creates a post, or edits it when <paramref name="id"/> is given, through the multipart form.</summary>
@@ -53,4 +55,30 @@ internal static class PostTestHelpers
         Assert.True(response.Headers.CacheControl?.NoStore);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
+
+    // Relationships
+
+    public static async Task Follow(TestMember follower, TestMember followed) =>
+        (await follower.Client.PostAsync(followed.Follow, null)).EnsureSuccessStatusCode();
+
+    public static async Task RequestFriendship(TestMember requester, TestMember recipient) =>
+        (await requester.Client.PostAsync(recipient.Friend, null)).EnsureSuccessStatusCode();
+
+    public static async Task BecomeFriends(TestMember requester, TestMember recipient)
+    {
+        await RequestFriendship(requester, recipient);
+        (await recipient.Client.PutAsync(requester.Friend, null)).EnsureSuccessStatusCode();
+    }
+
+    public static async Task Block(TestMember blocker, TestMember blocked) =>
+        (await blocker.Client.PostAsync(blocked.Block, null)).EnsureSuccessStatusCode();
+
+    // Test data
+
+    public static Post TextPost(TestMember author, VisibilityLevel visibility = VisibilityLevel.Public) => new()
+    {
+        AuthorId = author.Id,
+        Text = "A catch",
+        Visibility = visibility,
+    };
 }

@@ -446,31 +446,7 @@ public class FeedEndpointsTests(TightLinesWebFactory factory)
         Assert.Null(nextCursor);
     }
 
-    // Relationships
-
-    private static async Task Follow(TestMember follower, TestMember followed) =>
-        (await follower.Client.PostAsync(followed.Follow, null)).EnsureSuccessStatusCode();
-
-    private static async Task RequestFriendship(TestMember requester, TestMember recipient) =>
-        (await requester.Client.PostAsync(recipient.Friend, null)).EnsureSuccessStatusCode();
-
-    private static async Task BecomeFriends(TestMember requester, TestMember recipient)
-    {
-        await RequestFriendship(requester, recipient);
-        (await recipient.Client.PutAsync(requester.Friend, null)).EnsureSuccessStatusCode();
-    }
-
-    private static async Task Block(TestMember blocker, TestMember blocked) =>
-        (await blocker.Client.PostAsync(blocked.Block, null)).EnsureSuccessStatusCode();
-
     // Test data. Posts go straight into the database because review and moderation have no endpoints yet.
-
-    private static Post TextPost(TestMember author, VisibilityLevel visibility = VisibilityLevel.Public) => new()
-    {
-        AuthorId = author.Id,
-        Text = "A catch",
-        Visibility = visibility,
-    };
 
     private static Post Photo(TestMember author, ImageReviewStatus reviewStatus) => new()
     {

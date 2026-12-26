@@ -207,6 +207,6 @@ public static class PostEndpoints
             post.EventDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image", post.ImageAltText,
             post.CreatedAt, post.UpdatedAt, owner ? post.Version : null, owner ? post.ImageReviewStatus : null);
 
-    private static IResult Missing() => Results.Problem(statusCode: 404, title: "Post not found.");
+    internal static IResult Missing() => Results.Problem(statusCode: 404, title: "Post not found.");
     private static IResult Stale() => Results.Problem(statusCode: 409, title: "This post changed. Reload before saving.");
 }

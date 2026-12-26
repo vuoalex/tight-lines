@@ -70,12 +70,9 @@ public static class FeedEndpoints
     {
         if (cursor is not null)
         {
-            if (!PostCursor.TryParse(cursor, out var last))
+            if (!PageCursor.TryParse(cursor, out var last))
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["cursor"] = ["The cursor is invalid."],
-                });
+                return PageCursor.Invalid();
             }
 
             var (at, id) = last;
@@ -98,6 +95,7 @@ public static class FeedEndpoints
         var items = rows.Take(PageSize)
             .Select(r => PostEndpoints.ToResponse(r.Post, r.Author, r.Post.AuthorId == viewerId))
             .ToArray();
-        return Results.Ok(new PostPage(items, rows.Count > PageSize ? PostCursor.After(rows[PageSize - 1].Post) : null));
+        var nextCursor = rows.Count > PageSize ? PageCursor.After(items[^1].CreatedAt, items[^1].Id) : null;
+        return Results.Ok(new PostPage(items, nextCursor));
     }
 }

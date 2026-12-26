@@ -152,6 +152,7 @@ app.MapProfileEndpoints();
 app.MapSocialEndpoints();
 app.MapPostEndpoints();
 app.MapFeedEndpoints();
+app.MapInteractionEndpoints();
 
 app.Map("/api/{**catchall}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
