@@ -321,6 +321,46 @@ namespace TightLines.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TightLines.Web.Data.Entities.Comment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("integer")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("PostId")
+                        .HasColumnType("integer")
+                        .HasColumnName("post_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_comments");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_comments_author_id");
+
+                    b.HasIndex("PostId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_comments_post_id_created_at_id");
+
+                    b.ToTable("comments", (string)null);
+                });
+
             modelBuilder.Entity("TightLines.Web.Data.Entities.Follow", b =>
                 {
                     b.Property<int>("FollowerId")
@@ -381,6 +421,33 @@ namespace TightLines.Web.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_friendships_distinct_users", "requester_id <> addressee_id");
                         });
+                });
+
+            modelBuilder.Entity("TightLines.Web.Data.Entities.Like", b =>
+                {
+                    b.Property<int>("PostId")
+                        .HasColumnType("integer")
+                        .HasColumnName("post_id");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("PostId", "UserId")
+                        .HasName("pk_likes");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_likes_user_id");
+
+                    b.HasIndex("PostId", "CreatedAt", "UserId")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_likes_post_id_created_at_user_id");
+
+                    b.ToTable("likes", (string)null);
                 });
 
             modelBuilder.Entity("TightLines.Web.Data.Entities.Post", b =>
@@ -557,6 +624,27 @@ namespace TightLines.Web.Data.Migrations
                         .HasConstraintName("fk_blocks_users_blocker_id");
                 });
 
+            modelBuilder.Entity("TightLines.Web.Data.Entities.Comment", b =>
+                {
+                    b.HasOne("TightLines.Web.Data.Entities.AppUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_comments_users_author_id");
+
+                    b.HasOne("TightLines.Web.Data.Entities.Post", "Post")
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_comments_posts_post_id");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Post");
+                });
+
             modelBuilder.Entity("TightLines.Web.Data.Entities.Follow", b =>
                 {
                     b.HasOne("TightLines.Web.Data.Entities.AppUser", null)
@@ -589,6 +677,25 @@ namespace TightLines.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_friendships_users_requester_id");
+                });
+
+            modelBuilder.Entity("TightLines.Web.Data.Entities.Like", b =>
+                {
+                    b.HasOne("TightLines.Web.Data.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_likes_posts_post_id");
+
+                    b.HasOne("TightLines.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_likes_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TightLines.Web.Data.Entities.Post", b =>

@@ -12,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Block> Blocks => Set<Block>();
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<Like> Likes => Set<Like>();
+    public DbSet<Comment> Comments => Set<Comment>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -96,6 +98,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                     END
                     """);
             });
+        });
+
+        builder.Entity<Like>(like =>
+        {
+            // The key allows one like per member and post, even when two requests arrive at once.
+            like.HasKey(l => new { l.PostId, l.UserId });
+            like.HasOne<Post>().WithMany().HasForeignKey(l => l.PostId);
+            like.HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId);
+            like.HasIndex(l => new { l.PostId, l.CreatedAt, l.UserId }).IsDescending(false, true, true);
+        });
+
+        builder.Entity<Comment>(comment =>
+        {
+            comment.HasOne(c => c.Post).WithMany().HasForeignKey(c => c.PostId);
+            comment.HasOne(c => c.Author).WithMany().HasForeignKey(c => c.AuthorId);
+            comment.Property(c => c.Body).HasMaxLength(Comment.MaxBodyLength);
+            comment.HasIndex(c => new { c.PostId, c.CreatedAt, c.Id }).IsDescending(false, true, true);
         });
     }
 }
