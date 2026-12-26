@@ -32,7 +32,7 @@ public static class FeedEndpoints
             posts = posts.Where(p => !blocked.Contains(p.AuthorId));
         }
 
-        return GetPage(posts, cursor, viewerId, ct);
+        return GetPage(posts, cursor, db, viewerId, ct);
     }
 
     private static async Task<IResult> GetFeed(string? cursor, ClaimsPrincipal user, AppDbContext db,
@@ -47,7 +47,7 @@ public static class FeedEndpoints
         var friends = db.FriendsOf(id);
         var posts = db.VisiblePosts(id)
             .Where(p => followed.Contains(p.AuthorId) || friends.Contains(p.AuthorId));
-        return await GetPage(posts, cursor, id, ct);
+        return await GetPage(posts, cursor, db, id, ct);
     }
 
     private static async Task<IResult> GetProfilePosts(string handle, string? cursor, ClaimsPrincipal user,
@@ -61,11 +61,11 @@ public static class FeedEndpoints
         }
 
         var posts = db.VisiblePosts(viewerId).Where(p => p.AuthorId == profile.Owner.Id);
-        return await GetPage(posts, cursor, viewerId, ct);
+        return await GetPage(posts, cursor, db, viewerId, ct);
     }
 
     // `posts` must already contain every visibility and list filter, so that a page is never short.
-    private static async Task<IResult> GetPage(IQueryable<Post> posts, string? cursor, int? viewerId,
+    private static async Task<IResult> GetPage(IQueryable<Post> posts, string? cursor, AppDbContext db, int? viewerId,
         CancellationToken ct)
     {
         if (cursor is not null)
@@ -81,20 +81,12 @@ public static class FeedEndpoints
         }
 
         // One extra row shows whether there is another page.
-        var rows = await posts.AsNoTracking()
+        var newest = posts.AsNoTracking()
             .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
-            .Take(PageSize + 1)
-            .Select(p => new
-            {
-                Post = p,
-                Author = new PostAuthor(p.AuthorId, p.Author.UserName!, p.Author.DisplayName,
-                    AvatarEndpoints.Url(p.Author.UserName!, p.Author.AvatarKey)),
-            })
-            .ToListAsync(ct);
+            .Take(PageSize + 1);
+        var rows = await PostEndpoints.ToRows(newest, db, viewerId).ToListAsync(ct);
 
-        var items = rows.Take(PageSize)
-            .Select(r => PostEndpoints.ToResponse(r.Post, r.Author, r.Post.AuthorId == viewerId))
-            .ToArray();
+        var items = rows.Take(PageSize).Select(row => PostEndpoints.ToResponse(row, viewerId)).ToArray();
         var nextCursor = rows.Count > PageSize ? PageCursor.After(items[^1].CreatedAt, items[^1].Id) : null;
         return Results.Ok(new PostPage(items, nextCursor));
     }

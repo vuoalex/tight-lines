@@ -7,6 +7,7 @@ import type { Post } from "@/api/posts";
 import PostCard from "@/components/PostCard.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { focusPageHeading } from "@/router/focusPageHeading";
+import { useInteractionsStore } from "@/stores/interactions";
 import { usePostListsStore } from "@/stores/postLists";
 
 // Back shows the saved list for that history entry. Otherwise the list starts from the first page.
@@ -14,6 +15,7 @@ import { usePostListsStore } from "@/stores/postLists";
 const props = defineProps<{ list: PostListPath; headingLevel: 2 | 3; photoGrid?: boolean }>();
 const emit = defineEmits<{ notFound: [] }>();
 
+const interactions = useInteractionsStore();
 const lists = usePostListsStore();
 const listId = lists.currentId;
 const changeCount = lists.changeCount;
@@ -35,8 +37,10 @@ async function load(manual: boolean) {
   loading.value = true;
   status.value = "";
   try {
+    const readStart = interactions.startRead();
     const page = await getPostPage(props.list, nextCursor.value, signal);
     if (signal.aborted) return;
+    interactions.remember(page.items, readStart);
 
     const isFirstPage = !loaded.value;
     // The button disappears with the last page. Check before that whether it has focus.
@@ -76,6 +80,24 @@ function describe(count: number) {
 function findPostLink(id: number | null) {
   return cards.value?.querySelector<HTMLElement>(`[data-post-link="${id}"]`);
 }
+
+// A like can reveal that a post is gone. Runs before the card disappears, while it may still have focus.
+watch(
+  () => posts.value.find((post) => interactions.unavailableIds.has(post.id)),
+  async (gone) => {
+    if (!gone) return;
+    const card = findPostLink(gone.id)?.closest("article");
+    const hadFocus = card?.contains(document.activeElement);
+    const next = posts.value[posts.value.indexOf(gone) + 1];
+    posts.value = posts.value.filter((post) => post !== gone);
+    status.value = "This post is no longer available.";
+    if (!hadFocus) return;
+
+    await nextTick();
+    if (next) findPostLink(next.id)?.focus();
+    else focusPageHeading();
+  },
+);
 
 // Load the next page shortly before the button scrolls into view.
 const observer = new IntersectionObserver(

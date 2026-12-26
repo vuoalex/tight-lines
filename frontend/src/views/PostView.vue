@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Pencil, Trash2 } from "lucide-vue-next";
 import { ApiError } from "@/api/client";
 import { deletePost, getPost, postImageUrl, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
+import PostInteractions from "@/components/PostInteractions.vue";
 import PostUnavailable from "@/components/PostUnavailable.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { pageStatus } from "@/router";
+import { focusPageHeading } from "@/router/focusPageHeading";
 import { useAuthStore } from "@/stores/auth";
+import { useInteractionsStore } from "@/stores/interactions";
 import { usePostListsStore } from "@/stores/postLists";
 
 const router = useRouter();
 const id = Number(useRoute().params.id);
 const viewer = useAuthStore().user;
+const interactions = useInteractionsStore();
 const lists = usePostListsStore();
 const signal = usePageSignal();
 const post = ref<Post | null>(null);
@@ -34,12 +38,14 @@ async function load() {
   imageFailed.value = false;
   post.value = null;
   try {
+    const readStart = interactions.startRead();
     const result = await getPost(id, signal);
     if (signal.aborted) return;
     if (result.isOwner && result.author.id !== viewer?.id) {
       state.value = "unavailable";
       return;
     }
+    interactions.remember([result], readStart);
     post.value = result;
     state.value = "ready";
   } catch (err) {
@@ -54,6 +60,17 @@ function showUnavailable() {
   state.value = "unavailable";
   lists.removePost(id);
 }
+
+// A like can reveal that the post is gone. The focused button then disappears with it.
+watch(
+  () => interactions.unavailableIds.has(id),
+  async (gone) => {
+    if (!gone || !post.value) return;
+    showUnavailable();
+    await nextTick();
+    if (document.activeElement === document.body) focusPageHeading();
+  },
+);
 
 void load();
 
@@ -130,6 +147,7 @@ async function confirmDelete() {
       />
       <p v-if="imageFailed" role="alert">Photo unavailable. {{ post.imageAltText }}</p>
       <PostDetails :post="post" />
+      <PostInteractions class="interactions" :post="post" />
       <footer v-if="post.isOwner">
         <p v-if="deleteError" role="alert" class="alert">{{ deleteError }}</p>
         <button v-if="conflict" class="button" @click="load">Reload post</button>
@@ -191,6 +209,9 @@ img {
   max-height: 75vh;
   object-fit: contain;
   border-radius: 0.5rem;
+}
+.interactions {
+  margin-top: 1rem;
 }
 footer {
   margin-top: 1.5rem;

@@ -1,4 +1,5 @@
 import { apiFetch, submitForm } from "./client";
+import type { InteractionSummary } from "./interactions";
 import type { VisibilityLevel } from "./profiles";
 import type { SocialUser } from "./social";
 
@@ -6,7 +7,7 @@ export interface PostAuthor extends SocialUser {
   avatarUrl: string | null;
 }
 
-interface PostDetails {
+interface PostDetails extends InteractionSummary {
   id: number;
   author: PostAuthor;
   text: string;
@@ -28,6 +29,8 @@ export interface OwnPost extends PostDetails {
 }
 
 export type Post = OwnPost | (PostDetails & { isOwner: false });
+
+export const postTitle = (post: Post) => `${post.species ?? "Post"} by ${post.author.displayName}`;
 
 /** A replaced photo keeps its path, so the version makes the owner's browser load the new one. */
 export function postImageUrl(post: Post) {

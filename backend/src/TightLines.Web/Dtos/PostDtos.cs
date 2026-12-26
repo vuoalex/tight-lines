@@ -9,6 +9,7 @@ public sealed record PostAuthor(int Id, string Handle, string DisplayName, strin
 /// <summary><see cref="NextCursor"/> is null on the last page.</summary>
 public sealed record PostPage(PostResponse[] Items, string? NextCursor);
 
+/// <summary><see cref="CommentCount"/> includes only the comments this viewer can see.</summary>
 public sealed record PostResponse(
     int Id,
     PostAuthor Author,
@@ -23,5 +24,8 @@ public sealed record PostResponse(
     string? ImageAltText,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
+    int LikeCount,
+    bool LikedByMe,
+    int CommentCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Version,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImageReviewStatus? ImageReviewStatus);

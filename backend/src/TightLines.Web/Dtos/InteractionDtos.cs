@@ -1,5 +1,7 @@
 namespace TightLines.Web.Dtos;
 
+public sealed record InteractionSummary(int LikeCount, bool LikedByMe, int CommentCount);
+
 public sealed record LikeState(int LikeCount, bool LikedByMe);
 
 /// <summary>

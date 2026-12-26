@@ -156,12 +156,12 @@ Show a labelled, required textarea with a character counter for members. Explain
 
 The current `apiFetch` change handler clears all saved lists on every successful write. Exempt only interaction writes. Keep the existing invalidation rules for post, profile, avatar, relationship and account changes.
 
-Apply the returned like fields or comment count to the post on screen and every saved copy with the same ID in `usePostListsStore`. The active list lives in `PostList`, not in the store, so update both. Replace affected objects in the shallow lists. Preserve the other fields, loaded pages, cursor, retry state, scroll position and focus target. Keep comment bodies and liker pages local to their views.
+Keep the latest like state and counts per post in one shared store, `useInteractionsStore`. Every list page and post read adds to it, and a write updates only the fields it returned. Cards and post details show these values, so the active list, the saved copies in `usePostListsStore` and the open post always agree. Preserve the loaded pages, cursor, retry state, scroll position and focus target. Keep comment bodies and liker pages local to their views.
 
 * **Finish writes across navigation.** Leaving the page must not cancel a like, unlike, new comment or deletion. Update the counts when the response arrives, even if Back has already restored the list. If the original view is gone, skip its messages, draft and focus changes.
-* **Allow one interaction write per post at a time.** Track it by post ID in shared state, so that a card and the details page agree. Responses then arrive in order without extra versioning.
+* **Allow one interaction write per post at a time.** Track it by post ID in the shared store, so that a card and the details page agree. Responses then arrive in order without extra versioning.
 * **Keep newer state.** A read requested before a write finished may contain older values. Keep the fields returned by that write and use the rest of the read as usual.
-* **Separate sessions.** When the signed-in user changes, cancel pending interaction requests and clear the shared interaction state. This includes the same member logging out and back in. A late response, including a `401`, must not affect the new session. The server may still have saved the change, which then appears on the next load.
+* **Separate sessions.** When the signed-in user changes, cancel pending interaction requests and clear the shared store. This includes the same member logging out and back in. A late response, including a `401`, must not affect the new session. The server may still have saved the change, which then appears on the next load.
 
 ## 6. Changes to earlier specs
 

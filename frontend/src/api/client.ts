@@ -42,7 +42,7 @@ export function setUnauthorizedHandler(handler: () => void) {
 
 let changeHandler: (() => void) | null = null;
 
-/** Registers what happens after every successful write, such as a follow or an edited post. */
+/** Registers what happens after a successful write, such as a follow or an edited post. */
 export function setChangeHandler(handler: () => void) {
   changeHandler = handler;
 }
@@ -82,8 +82,13 @@ async function toApiError(response: Response): Promise<ApiError> {
 /**
  * Thin fetch wrapper. Always call relative `/api/...` paths so requests stay same-origin
  * (Vite proxy in dev, ASP.NET Core serving the SPA in production) and the auth cookie is sent.
+ * Set `keepLists` for likes and comments. They update the affected post, so saved lists stay valid.
  */
-export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: `/api/${string}`,
+  init: RequestInit = {},
+  { keepLists = false } = {},
+): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -108,7 +113,7 @@ export async function apiFetch<T>(path: `/api/${string}`, init: RequestInit = {}
     throw await toApiError(response);
   }
 
-  if (init.method && init.method !== "GET") changeHandler?.();
+  if (init.method && init.method !== "GET" && !keepLists) changeHandler?.();
 
   if (response.status === 204) {
     return undefined as T;

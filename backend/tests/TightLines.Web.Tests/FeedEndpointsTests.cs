@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -274,6 +275,42 @@ public class FeedEndpointsTests(TightLinesWebFactory factory)
 
         var details = await Read(await follower.Client.GetAsync($"/api/posts/{photo.Id}"));
         Assert.Equal(owner.Avatar, details.GetProperty("author").GetProperty("avatarUrl").GetString());
+    }
+
+    [Fact]
+    public async Task LikeAndCommentCounts_MatchTheViewer_InEveryListAndOnThePost()
+    {
+        var owner = await TestMember.Register(factory);
+        var fan = await TestMember.Register(factory);
+        var viewer = await TestMember.Register(factory);
+        await Follow(fan, owner);
+        await Follow(viewer, owner);
+        var photo = Photo(owner, ImageReviewStatus.Approved);
+        await AddPosts(photo);
+        var postUrl = $"/api/posts/{photo.Id}";
+        (await fan.Client.PostAsync($"{postUrl}/like", null)).EnsureSuccessStatusCode();
+        (await fan.Client.PostAsJsonAsync($"{postUrl}/comments", new { body = "Nice!" })).EnsureSuccessStatusCode();
+        // A block hides the fan's comment from this viewer, but the like still counts.
+        await Block(viewer, fan);
+
+        foreach (var list in new[] { Gallery, owner.ProfilePosts, Feed })
+        {
+            AssertCounts(await GetNewestPost(fan.Client, list), likes: 1, likedByMe: true, comments: 1);
+            AssertCounts(await GetNewestPost(viewer.Client, list), likes: 1, likedByMe: false, comments: 0);
+        }
+        AssertCounts(await Read(await fan.Client.GetAsync(postUrl)), likes: 1, likedByMe: true, comments: 1);
+        AssertCounts(await Read(await viewer.Client.GetAsync(postUrl)), likes: 1, likedByMe: false, comments: 0);
+
+        // An edit keeps the interactions and returns them.
+        var edited = await Read(await Save(owner.Client, photo.Id, version: 1, action: "Keep", alt: "A trout"));
+        AssertCounts(edited, likes: 1, likedByMe: false, comments: 1);
+    }
+
+    private static void AssertCounts(JsonElement post, int likes, bool likedByMe, int comments)
+    {
+        Assert.Equal(likes, post.GetProperty("likeCount").GetInt32());
+        Assert.Equal(likedByMe, post.GetProperty("likedByMe").GetBoolean());
+        Assert.Equal(comments, post.GetProperty("commentCount").GetInt32());
     }
 
     // Paging

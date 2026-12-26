@@ -37,18 +37,9 @@ public static class PostEndpoints
     private static async Task<IResult> GetPost(int id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var viewerId = user.ViewerId();
-        var result = await db.VisiblePosts(viewerId).AsNoTracking()
-            .Where(p => p.Id == id)
-            .Select(p => new
-            {
-                Post = p,
-                Author = new PostAuthor(p.AuthorId, p.Author.UserName!, p.Author.DisplayName,
-                    AvatarEndpoints.Url(p.Author.UserName!, p.Author.AvatarKey)),
-            })
+        var row = await ToRows(db.VisiblePosts(viewerId).AsNoTracking().Where(p => p.Id == id), db, viewerId)
             .SingleOrDefaultAsync(ct);
-
-        return result is null ? Missing() :
-            Results.Ok(ToResponse(result.Post, result.Author, result.Post.AuthorId == viewerId));
+        return row is null ? Missing() : Results.Ok(ToResponse(row, viewerId));
     }
 
     private static async Task<IResult> GetImage(int id, ClaimsPrincipal user, AppDbContext db,
@@ -89,16 +80,12 @@ public static class PostEndpoints
             return Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "Image exceeds 5 MiB.");
         }
 
-        var author = await db.Users.Where(u => u.Id == request.AuthorId)
-            .Select(u => new PostAuthor(u.Id, u.UserName!, u.DisplayName,
-                AvatarEndpoints.Url(u.UserName!, u.AvatarKey)))
-            .SingleOrDefaultAsync(ct);
-        if (author is null)
+        if (!await db.Users.AnyAsync(u => u.Id == request.AuthorId, ct))
         {
             return Results.Unauthorized();
         }
 
-        var post = existing ?? new Post { AuthorId = author.Id };
+        var post = existing ?? new Post { AuthorId = request.AuthorId };
         var oldKey = post.ImageKey;
         post.ImageReviewStatus = existing is null
             ? ImageReviewRules.ForCreate(input.Visibility, input.Image is not null)
@@ -142,7 +129,14 @@ public static class PostEndpoints
             return failure;
         }
 
-        var response = ToResponse(post, author, true);
+        // An edited post keeps its likes and comments.
+        var row = await ToRows(db.Posts.Where(p => p.Id == post.Id), db, request.AuthorId).SingleOrDefaultAsync(ct);
+        if (row is null)
+        {
+            return Missing();
+        }
+
+        var response = ToResponse(row, request.AuthorId);
         return existing is null ? Results.Created($"/api/posts/{post.Id}", response) : Results.Ok(response);
     }
 
@@ -201,11 +195,32 @@ public static class PostEndpoints
         return null;
     }
 
+    internal sealed record PostRow(Post Post, PostAuthor Author, InteractionSummary Interactions);
+
+    // Shared with the lists. Reads the author and counts in the same query, instead of once per post.
+    internal static IQueryable<PostRow> ToRows(IQueryable<Post> posts, AppDbContext db, int? viewerId)
+    {
+        var comments = db.VisibleComments(viewerId);
+        return posts.Select(p => new PostRow(
+            p,
+            new PostAuthor(p.AuthorId, p.Author.UserName!, p.Author.DisplayName,
+                AvatarEndpoints.Url(p.Author.UserName!, p.Author.AvatarKey)),
+            new InteractionSummary(
+                db.Likes.Count(l => l.PostId == p.Id),
+                db.Likes.Any(l => l.PostId == p.Id && l.UserId == viewerId),
+                comments.Count(c => c.PostId == p.Id))));
+    }
+
     // Shared with the lists so that owner-only fields have a single mapping.
-    internal static PostResponse ToResponse(Post post, PostAuthor author, bool owner) =>
-        new(post.Id, author, owner, post.Text, post.Visibility, post.Species, post.Weight, post.Location,
-            post.EventDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image", post.ImageAltText,
-            post.CreatedAt, post.UpdatedAt, owner ? post.Version : null, owner ? post.ImageReviewStatus : null);
+    internal static PostResponse ToResponse(PostRow row, int? viewerId)
+    {
+        var (post, author, interactions) = row;
+        var owner = post.AuthorId == viewerId;
+        return new PostResponse(post.Id, author, owner, post.Text, post.Visibility, post.Species, post.Weight,
+            post.Location, post.EventDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image",
+            post.ImageAltText, post.CreatedAt, post.UpdatedAt, interactions.LikeCount, interactions.LikedByMe,
+            interactions.CommentCount, owner ? post.Version : null, owner ? post.ImageReviewStatus : null);
+    }
 
     internal static IResult Missing() => Results.Problem(statusCode: 404, title: "Post not found.");
     private static IResult Stale() => Results.Problem(statusCode: 409, title: "This post changed. Reload before saving.");

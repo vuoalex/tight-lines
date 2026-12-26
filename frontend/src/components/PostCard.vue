@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
-import { postImageUrl, type Post } from "@/api/posts";
+import { postImageUrl, postTitle, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
+import PostInteractions from "@/components/PostInteractions.vue";
 
 // The gallery shows only the photo, heading and author. Other lists show the full card.
 const props = defineProps<{ post: Post; headingLevel: 2 | 3; photoOnly: boolean }>();
@@ -48,7 +49,7 @@ onBeforeUnmount(() => observer.disconnect());
           class="card__link"
           :data-post-link="post.id"
         >
-          {{ post.species ?? "Post" }} by {{ post.author.displayName }}
+          {{ postTitle(post) }}
         </RouterLink>
       </component>
       <p v-if="imageUrl && imageFailed" class="photo photo--failed">
@@ -69,7 +70,10 @@ onBeforeUnmount(() => observer.disconnect());
       </template>
     </div>
 
-    <PostDetails v-if="!photoOnly" :post="post" />
+    <template v-if="!photoOnly">
+      <PostDetails :post="post" />
+      <PostInteractions :post="post" />
+    </template>
     <RouterLink
       v-else
       class="card__author"
