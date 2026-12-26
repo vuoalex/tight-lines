@@ -6,21 +6,24 @@ import { ApiError } from "@/api/client";
 import { deletePost, getPost, postImageUrl, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
+import PostDiscussion from "@/components/PostDiscussion.vue";
 import PostInteractions from "@/components/PostInteractions.vue";
 import PostUnavailable from "@/components/PostUnavailable.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { pageStatus } from "@/router";
-import { focusPageHeading } from "@/router/focusPageHeading";
+import { focusComments, focusPageHeading } from "@/router/focusPageHeading";
 import { useAuthStore } from "@/stores/auth";
 import { useInteractionsStore } from "@/stores/interactions";
 import { usePostListsStore } from "@/stores/postLists";
 
 const router = useRouter();
-const id = Number(useRoute().params.id);
+const route = useRoute();
+const id = Number(route.params.id);
 const viewer = useAuthStore().user;
 const interactions = useInteractionsStore();
 const lists = usePostListsStore();
 const signal = usePageSignal();
+let openAtComments = route.hash === "#comments";
 const post = ref<Post | null>(null);
 const state = ref<"loading" | "ready" | "unavailable" | "error">("loading");
 const imageFailed = ref(false);
@@ -48,6 +51,11 @@ async function load() {
     interactions.remember([result], readStart);
     post.value = result;
     state.value = "ready";
+    if (openAtComments) {
+      openAtComments = false;
+      await nextTick();
+      focusComments();
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) showUnavailable();
     else state.value = "error";
@@ -61,7 +69,7 @@ function showUnavailable() {
   lists.removePost(id);
 }
 
-// A like can reveal that the post is gone. The focused button then disappears with it.
+// A like, a comment or the liker list can reveal that the post is gone. Focus may disappear with it.
 watch(
   () => interactions.unavailableIds.has(id),
   async (gone) => {
@@ -181,6 +189,7 @@ async function confirmDelete() {
           </div>
         </dialog>
       </footer>
+      <PostDiscussion :post="post" />
     </template>
   </article>
 </template>

@@ -81,7 +81,7 @@ function findPostLink(id: number | null) {
   return cards.value?.querySelector<HTMLElement>(`[data-post-link="${id}"]`);
 }
 
-// A like can reveal that a post is gone. Runs before the card disappears, while it may still have focus.
+// A like or the liker list can reveal that a post is gone. Runs before the card disappears, while it may still have focus.
 watch(
   () => posts.value.find((post) => interactions.unavailableIds.has(post.id)),
   async (gone) => {

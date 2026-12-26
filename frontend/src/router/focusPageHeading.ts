@@ -5,3 +5,11 @@ export function focusPageHeading(options?: FocusOptions) {
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.focus(options);
 }
+
+/** Moves focus to the comments on a post. Returns false if the post hasn't rendered yet. */
+export function focusComments() {
+  const heading = document.getElementById("comments");
+  heading?.scrollIntoView();
+  heading?.focus({ preventScroll: true });
+  return heading !== null;
+}

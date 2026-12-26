@@ -9,7 +9,7 @@ import {
 import GalleryView from "@/views/GalleryView.vue";
 import { useAuthStore } from "@/stores/auth";
 import { usePostListsStore } from "@/stores/postLists";
-import { focusPageHeading } from "./focusPageHeading";
+import { focusComments, focusPageHeading } from "./focusPageHeading";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -138,7 +138,8 @@ router.afterEach((to, from, failure) => {
   void nextTick(() => {
     if (to.name === "settings" && to.hash === "#blocked-users") {
       document.getElementById("blocked-users")?.focus();
-    } else {
+    } else if (to.hash !== "#comments" || !focusComments()) {
+      // A post that is still loading moves focus on to its comments once it has rendered.
       focusPageHeading();
     }
   });

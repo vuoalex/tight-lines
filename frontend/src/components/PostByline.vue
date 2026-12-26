@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { RouterLink } from "vue-router";
-import type { Post } from "@/api/posts";
+import type { PostAuthor } from "@/api/posts";
 import UserAvatar from "@/components/UserAvatar.vue";
 
-defineProps<{ post: Post }>();
+// Comments use the same byline as posts.
+defineProps<{ post: { author: PostAuthor; createdAt: string; updatedAt?: string | null } }>();
 
 const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short" });
 </script>
