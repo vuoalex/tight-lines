@@ -1,6 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using TightLines.Web.Data;
+using TightLines.Web.Data.Entities;
 using static TightLines.Web.Tests.PostTestHelpers;
 
 namespace TightLines.Web.Tests;
@@ -152,6 +158,7 @@ public class CommentEndpointsTests(TightLinesWebFactory factory)
         {
             await AssertComments(viewer, comments);
         }
+        await Read(await owner.Client.DeleteAsync($"{comments}/{comment}"), HttpStatusCode.NotFound);
 
         // The comment returns when the block is lifted, and the owner can then delete it.
         (await blocker.Client.DeleteAsync(blocked.Block)).EnsureSuccessStatusCode();
@@ -176,6 +183,38 @@ public class CommentEndpointsTests(TightLinesWebFactory factory)
         await Read(await follower.Client.DeleteAsync($"{comments}/{comment}"), HttpStatusCode.NotFound);
 
         await AssertComments(author.Client, comments, comment);
+    }
+
+    [Fact]
+    public async Task PostGoesPrivateDuringCommentSave_CommentIsNotPublished()
+    {
+        var owner = await TestMember.Register(factory);
+        var post = await Read(await Save(owner.Client), HttpStatusCode.Created);
+        var postId = post.GetProperty("id").GetInt32();
+        var comments = $"/api/posts/{postId}/comments";
+
+        // The owner edits the post in a separate request after the commenter passed the access check.
+        var change = new MakePostPrivate(owner, postId);
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(change))));
+        var commenter = await TestMember.Register(host);
+
+        var response = await commenter.Client.PostAsJsonAsync(comments, new { body = "Nice!" });
+        await Read(response, HttpStatusCode.NotFound);
+        await AssertComments(owner.Client, comments);
+    }
+
+    private sealed class MakePostPrivate(TestMember owner, int postId) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<Comment>().Any(e => e.State == EntityState.Added))
+            {
+                await Read(await Save(owner.Client, postId, "Private", 1, "Keep"));
+            }
+            return result;
+        }
     }
 
     // Reading comments

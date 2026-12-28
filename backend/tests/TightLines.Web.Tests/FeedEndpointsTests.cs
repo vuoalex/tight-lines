@@ -396,6 +396,15 @@ public class FeedEndpointsTests(TightLinesWebFactory factory)
         await Read(await follower.Client.GetAsync(nextProfilePage), HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task MalformedCursor_ReturnsAFieldError()
+    {
+        var guest = factory.CreateClient();
+        var problem = await Read(await guest.GetAsync($"{Gallery}?cursor=not-base64!"), HttpStatusCode.BadRequest);
+
+        Assert.True(problem.GetProperty("errors").TryGetProperty("cursor", out _));
+    }
+
     // Reading lists
 
     private static async Task<(int[] PostIds, string? NextCursor)> GetPage(HttpClient client, string url)

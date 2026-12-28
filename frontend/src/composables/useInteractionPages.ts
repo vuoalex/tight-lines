@@ -26,6 +26,13 @@ export function useInteractionPages<
     if (loading.value) return null;
     loading.value = true;
     try {
+      // The count is shared, but this view needs the actual rows after a pending write finishes.
+      // The action that started the write handles its errors. A failed write still allows a read.
+      const pending = interactions.pendingWrites.get(postId);
+      if (pending) {
+        await pending.catch(() => undefined);
+        if (signal.aborted || interactions.unavailableIds.has(postId)) return null;
+      }
       const readStart = interactions.startRead();
       const page = await fetchPage(postId, lastPage.value?.nextCursor ?? null, signal);
       if (signal.aborted) return null;

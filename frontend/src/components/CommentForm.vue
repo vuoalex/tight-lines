@@ -15,7 +15,7 @@ const interactions = useInteractionsStore();
 const signal = usePageSignal();
 const body = ref("");
 const saving = ref(false);
-const pending = computed(() => interactions.pendingIds.has(props.post.id));
+const pending = computed(() => interactions.pendingWrites.has(props.post.id));
 const {
   fieldErrors,
   formError,

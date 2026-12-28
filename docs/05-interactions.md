@@ -71,6 +71,8 @@ Add two entities in `TightLines.Web` and one EF Core migration. Use integer user
 * Store the trimmed comment body, 1–1,000 characters. Preserve internal line breaks. Derive the actor from the signed-in user. Never accept an author ID from the client.
 * Reuse `BlockedInEitherDirection`, `FollowedBy` and `FriendsOf` in EF queries. Apply identity and comment filters in SQL before paging. Share one visible-comment filter between reads, counts and delete authorization. It covers both block rules in §2. The rule for the post owner also applies when the viewer is a guest.
 * Calculate counts from the rows. Project the summary with the post query or batch it for the page. Avoid a database query or HTTP request per card. Load comment bodies and liker names only when needed.
+* Read access, items and counts for a single page from one PostgreSQL snapshot (`RepeatableRead`). Each new page gets a fresh snapshot.
+* On writes, check access before making the change and again when reading the resulting counts. Use a `ReadCommitted` transaction for the change and final check. If the post is unavailable at that check, roll back and return `404`.
 
 ## 4. API contract
 
@@ -159,6 +161,7 @@ The current `apiFetch` change handler clears all saved lists on every successful
 Keep the latest like state and counts per post in one shared store, `useInteractionsStore`. Every list page and post read adds to it, and a write updates only the fields it returned. Cards and post details show these values, so the active list, the saved copies in `usePostListsStore` and the open post always agree. Preserve the loaded pages, cursor, retry state, scroll position and focus target. Keep comment bodies and liker pages local to their views.
 
 * **Finish writes across navigation.** Leaving the page must not cancel a like, unlike, new comment or deletion. Update the counts when the response arrives, even if Back has already restored the list. If the original view is gone, skip its messages, draft and focus changes.
+* **Wait for pending changes.** If a write is already in progress on this post, wait for it to finish before requesting a discussion or liker page. If the write fails, still load the list unless the post or view is gone.
 * **Allow one interaction write per post at a time.** Track it by post ID in the shared store, so that a card and the details page agree. Responses then arrive in order without extra versioning.
 * **Keep newer state.** A read requested before a write finished may contain older values. Keep the fields returned by that write and use the rest of the read as usual.
 * **Separate sessions.** When the signed-in user changes, cancel pending interaction requests and clear the shared store. This includes the same member logging out and back in. A late response, including a `401`, must not affect the new session. The server may still have saved the change, which then appears on the next load.
@@ -195,5 +198,7 @@ Extend post responses and add the shared controls and cache updates. Show counts
 ### E. Vue — `feat(interactions): add discussions and the liker list`
 
 Check the comment link, dialog, summary and anonymous wording from §5, manual paging, failed requests, posting and deletion. Delete a comment that is already gone and verify that the other loaded comments stay. Return to the feed after commenting and verify its count and position. Switch accounts and confirm no earlier viewer's names, drafts or like state remain. Confirm the gallery still shows photos without interaction controls.
+
+With a slow connection, submit a comment, leave the post and return before the save finishes. Verify that the comment appears exactly once and agrees with the count. Repeat with a deletion. Like a post that already has a like and immediately open the liker dialog. Check that the names and total agree after the save, then repeat with a failed unlike.
 
 Run `dotnet test TightLines.slnx` in `backend/` and `npm run lint` and `npm run build` in `frontend/` before calling implementation complete.

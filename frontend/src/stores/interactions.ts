@@ -9,6 +9,12 @@ import { usePostListsStore } from "./postLists";
 
 const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
+// A slow read may predate a like, a comment, or both. Only the last write of each kind matters.
+interface StoredSummary extends InteractionSummary {
+  likeRevision?: number;
+  commentRevision?: number;
+}
+
 /**
  * Holds the latest like state and counts for each post. Cards and post details show these values,
  * so the list on screen, the saved lists and the open post always agree.
@@ -16,41 +22,39 @@ const isNotFound = (error: unknown) => error instanceof ApiError && error.status
 export const useInteractionsStore = defineStore("interactions", () => {
   const auth = useAuthStore();
   const lists = usePostListsStore();
-  const summaries = shallowReactive(new Map<number, InteractionSummary>());
-  /** Posts with a write in progress. One at a time keeps the responses in order. */
-  const pendingIds = shallowReactive(new Set<number>());
+  const summaries = shallowReactive(new Map<number, StoredSummary>());
+  /** One write per post. A newly opened discussion or liker dialog can wait for it. */
+  const pendingWrites = shallowReactive(new Map<number, Promise<unknown>>());
   /** Posts that turned out to be gone. The page showing one removes it. */
   const unavailableIds = shallowReactive(new Set<number>());
-  /** Finished writes in order, so that a slower read can't bring back older values. */
-  const writes: { postId: number; result: Partial<InteractionSummary> }[] = [];
+  let revision = 0;
   let session = new AbortController();
 
   const get = (post: Post): InteractionSummary => summaries.get(post.id) ?? post;
 
   /** Call just before a read, and pass the result to `remember` or `rememberCount` with the response. */
-  const startRead = () => writes.length;
-
-  const newerValues = (postId: number, readStart: number): Partial<InteractionSummary> =>
-    Object.assign(
-      {},
-      ...writes
-        .slice(readStart)
-        .filter((write) => write.postId === postId)
-        .map((write) => write.result),
-    );
+  const startRead = () => revision;
 
   function remember(posts: Post[], readStart: number) {
     for (const { id, likeCount, likedByMe, commentCount } of posts) {
       const summary = { likeCount, likedByMe, commentCount };
-      summaries.set(id, { ...summary, ...newerValues(id, readStart) });
+      if (summaries.has(id)) rememberCount(id, summary, readStart);
+      else summaries.set(id, summary);
       unavailableIds.delete(id);
     }
   }
 
   /** Comment and liker pages return a count as well, which can be newer than the one on the post. */
   function rememberCount(postId: number, count: Partial<InteractionSummary>, readStart: number) {
-    const known = summaries.get(postId);
-    if (known) summaries.set(postId, { ...known, ...count, ...newerValues(postId, readStart) });
+    const current = summaries.get(postId);
+    if (!current) return;
+    const next = { ...current, ...count };
+    if ((current.likeRevision ?? 0) > readStart) {
+      next.likeCount = current.likeCount;
+      next.likedByMe = current.likedByMe;
+    }
+    if ((current.commentRevision ?? 0) > readStart) next.commentCount = current.commentCount;
+    summaries.set(postId, next);
   }
 
   function markUnavailable(postId: number) {
@@ -67,15 +71,18 @@ export const useInteractionsStore = defineStore("interactions", () => {
     send: (signal: AbortSignal) => Promise<T>,
     getSummary: (response: T) => Partial<InteractionSummary>,
   ): Promise<T | null> {
-    if (pendingIds.has(post.id)) return null;
+    if (pendingWrites.has(post.id)) return null;
     const { signal } = session;
-    pendingIds.add(post.id);
     try {
-      const response = await send(signal);
+      const request = send(signal);
+      pendingWrites.set(post.id, request);
+      const response = await request;
       if (signal.aborted) return null;
       const result = getSummary(response);
-      writes.push({ postId: post.id, result });
-      summaries.set(post.id, { ...get(post), ...result });
+      const next: StoredSummary = { ...get(post), ...result };
+      if (result.likeCount !== undefined) next.likeRevision = ++revision;
+      if (result.commentCount !== undefined) next.commentRevision = ++revision;
+      summaries.set(post.id, next);
       return response;
     } catch (error) {
       if (signal.aborted) return null;
@@ -83,8 +90,8 @@ export const useInteractionsStore = defineStore("interactions", () => {
       markUnavailable(post.id);
       return null;
     } finally {
-      // After a change of member the set belongs to the new session.
-      if (!signal.aborted) pendingIds.delete(post.id);
+      // After a change of member the map belongs to the new session.
+      if (!signal.aborted) pendingWrites.delete(post.id);
     }
   }
 
@@ -130,15 +137,15 @@ export const useInteractionsStore = defineStore("interactions", () => {
       session.abort();
       session = new AbortController();
       summaries.clear();
-      pendingIds.clear();
+      pendingWrites.clear();
       unavailableIds.clear();
-      writes.length = 0;
+      revision = 0;
     },
     { flush: "sync" },
   );
 
   return {
-    pendingIds,
+    pendingWrites,
     unavailableIds,
     get,
     startRead,

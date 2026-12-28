@@ -12,7 +12,7 @@ const props = defineProps<{ post: Post }>();
 const auth = useAuthStore();
 const interactions = useInteractionsStore();
 const summary = computed(() => interactions.get(props.post));
-const pending = computed(() => interactions.pendingIds.has(props.post.id));
+const pending = computed(() => interactions.pendingWrites.has(props.post.id));
 const error = ref("");
 const showLikers = ref(false);
 const root = useTemplateRef("root");

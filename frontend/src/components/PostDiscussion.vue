@@ -22,7 +22,7 @@ const {
   signal,
   load,
 } = useInteractionPages(props.post.id, getComments, ({ commentCount }) => ({ commentCount }));
-const pending = computed(() => interactions.pendingIds.has(props.post.id));
+const pending = computed(() => interactions.pendingWrites.has(props.post.id));
 const status = ref("");
 const heading = useTemplateRef("heading");
 const list = useTemplateRef("list");
