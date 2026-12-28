@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { Fish, LogOut } from "lucide-vue-next";
+import { LogOut } from "lucide-vue-next";
+import mark from "@/assets/branding/tight-lines-mark.svg?no-inline";
+import wordmark from "@/assets/branding/tight-lines-wordmark.svg";
 import { useAuthStore } from "@/stores/auth";
 
 const auth = useAuthStore();
@@ -18,7 +20,12 @@ async function onLogout() {
 <template>
   <header class="site-header">
     <nav class="nav" aria-label="Main">
-      <span class="brand"><Fish :size="22" aria-hidden="true" /> Tight Lines</span>
+      <RouterLink :to="{ name: auth.isAuthenticated ? 'feed' : 'gallery' }">
+        <picture>
+          <source media="(min-width: 48rem)" :srcset="wordmark" />
+          <img class="brand" :src="mark" alt="Tight Lines home" />
+        </picture>
+      </RouterLink>
       <ul class="nav__links">
         <li><RouterLink :to="{ name: 'gallery' }">Gallery</RouterLink></li>
 
@@ -68,11 +75,9 @@ async function onLogout() {
 }
 
 .brand {
-  display: inline-flex;
-  gap: 0.5rem;
-  align-items: center;
-  font-weight: 700;
-  font-size: 1.125rem;
+  display: block;
+  height: 2.75rem;
+  width: auto;
 }
 
 .nav__links {
