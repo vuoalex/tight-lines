@@ -119,10 +119,10 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 * [x] **5 SP:** Build sign-up, login *(`01-auth`)*, and user profiles with visibility settings, including route-change focus management in `router.afterEach` *(`02-profiles`)*.
 
 ### Sprint 2 — Weeks 3–4 (16 SP)
-* [ ] **5 SP:** Build endpoints for publishing posts, likes, and comments (including protected image uploads).
+* [x] **5 SP:** Build endpoints for publishing posts, likes, and comments (including protected image uploads).
 * [x] **3 SP:** Implement follows, friend requests, and blocking (including removing existing follows & friendships). See [03-social](03-social.md).
-* [ ] **3 SP:** Build personal feeds & public gallery + PostgreSQL integration tests for visibility & image access.
-* [ ] **5 SP:** Build Vue frontend for main features (posts, feeds, social actions).
+* [x] **3 SP:** Build personal feeds & public gallery + PostgreSQL integration tests for visibility & image access.
+* [x] **5 SP:** Build Vue frontend for main features (posts, feeds, social actions).
 
 ### Sprint 3 — Weeks 5–6 (15 SP)
 * [ ] **3 SP:** Implement image review, user reporting, and auto-hide rules using TDD + PostgreSQL integration tests.
