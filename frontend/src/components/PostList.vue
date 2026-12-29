@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { ApiError } from "@/api/client";
 import { getPostPage, type PostListPath } from "@/api/feeds";
 import type { Post } from "@/api/posts";
+import GalleryCard from "@/components/GalleryCard.vue";
 import PostCard from "@/components/PostCard.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { focusPageHeading } from "@/router/focusPageHeading";
@@ -148,13 +149,10 @@ onMounted(async () => {
 <template>
   <div>
     <div v-if="posts.length" ref="cards" class="posts" :class="{ 'posts--grid': photoGrid }">
-      <PostCard
-        v-for="post in posts"
-        :key="post.id"
-        :post="post"
-        :heading-level="headingLevel"
-        :photo-only="photoGrid"
-      />
+      <template v-for="post in posts" :key="post.id">
+        <GalleryCard v-if="photoGrid" :post="post" />
+        <PostCard v-else :post="post" :heading-level="headingLevel" />
+      </template>
     </div>
 
     <p v-if="loading && !loaded && !failed" role="status">Loading posts…</p>
@@ -184,12 +182,13 @@ onMounted(async () => {
 <style scoped>
 .posts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
 /* One column on phones and up to three on a full-width page. */
 .posts--grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
 }
 
 .more {

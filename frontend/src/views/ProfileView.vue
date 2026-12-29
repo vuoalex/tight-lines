@@ -155,82 +155,82 @@ async function act(action: ProfileAction) {
 </script>
 
 <template>
-  <div class="page profile">
-    <div class="profile-header">
-      <UserAvatar :size="64" :src="profile?.avatarUrl" />
-      <div>
-        <!-- Rendered straight away (with the handle) so route-change focus has a target. -->
-        <h1 ref="heading" tabindex="-1">{{ profile?.displayName ?? `@${handle}` }}</h1>
-        <p v-if="profile" class="profile-header__handle">@{{ profile.handle }}</p>
+  <div class="page page--wide">
+    <div class="surface profile-summary">
+      <div class="profile-header">
+        <UserAvatar :size="80" :src="profile?.avatarUrl" />
+        <div>
+          <!-- Rendered straight away (with the handle) so route-change focus has a target. -->
+          <h1 ref="heading" tabindex="-1">{{ profile?.displayName ?? `@${handle}` }}</h1>
+          <p v-if="profile" class="profile-header__handle">@{{ profile.handle }}</p>
+        </div>
       </div>
-    </div>
 
-    <p v-if="state === 'loading'" role="status">Loading profile…</p>
+      <p v-if="state === 'loading'" role="status">Loading profile…</p>
 
-    <template v-else-if="state === 'ready' && profile">
-      <p v-if="profile.isRestricted" class="muted">
-        <Lock :size="16" aria-hidden="true" />
-        This profile is restricted.
-      </p>
-      <template v-else>
-        <p v-if="profile.bio" class="bio">{{ profile.bio }}</p>
-        <p v-else class="muted">No bio yet.</p>
-        <p v-if="memberSince && profile.createdAt" class="muted">
-          Member since <time :datetime="profile.createdAt">{{ memberSince }}</time>
+      <template v-else-if="state === 'ready' && profile">
+        <p v-if="profile.isRestricted" class="muted">
+          <Lock :size="16" aria-hidden="true" />
+          This profile is restricted.
         </p>
+        <template v-else>
+          <p v-if="profile.bio?.trim()" class="bio">{{ profile.bio }}</p>
+          <p v-if="memberSince && profile.createdAt" class="muted">
+            Member since <time :datetime="profile.createdAt">{{ memberSince }}</time>
+          </p>
+        </template>
+
+        <p v-if="profile.isOwner">
+          <RouterLink :to="{ name: 'settings' }" class="button button--ghost">
+            <Pencil :size="16" aria-hidden="true" />
+            Edit profile
+          </RouterLink>
+        </p>
+        <ProfileActions
+          v-else-if="profile.relationship"
+          :relationship="profile.relationship"
+          :handle="profile.handle"
+          :busy="busy"
+          @act="act"
+        />
       </template>
-
-      <p v-if="profile.isOwner">
-        <RouterLink :to="{ name: 'settings' }" class="button button--ghost">
-          <Pencil :size="16" aria-hidden="true" />
-          Edit profile
-        </RouterLink>
-      </p>
-      <ProfileActions
-        v-else-if="profile.relationship"
-        :relationship="profile.relationship"
-        :handle="profile.handle"
-        :busy="busy"
-        @act="act"
-      />
-
-      <section v-if="showPosts" class="posts-section" aria-labelledby="posts-heading">
-        <h2 id="posts-heading">Posts</h2>
-        <PostList
-          :key="postsVersion"
-          :list="`/api/profiles/${encodeURIComponent(profile.handle)}/posts`"
-          :heading-level="3"
-          @not-found="onPostsNotFound"
-        >
-          <template #empty>
-            <template v-if="profile.isOwner">
-              <p>You haven’t posted yet.</p>
-              <RouterLink class="button" :to="{ name: 'new-post' }">New post</RouterLink>
-            </template>
-            <p v-else>No posts to show.</p>
-          </template>
-        </PostList>
-      </section>
-    </template>
-
-    <template v-else-if="state === 'not-found'">
-      <p>No user found with this handle.</p>
-      <p><RouterLink :to="{ name: 'gallery' }">Browse the gallery</RouterLink></p>
-    </template>
-
-    <div v-else class="alert" role="alert">
-      Could not load this profile. Please try again later.
+      <template v-else-if="state === 'not-found'">
+        <p>No user found with this handle.</p>
+        <p><RouterLink :to="{ name: 'gallery' }">Browse the gallery</RouterLink></p>
+      </template>
+      <div v-else class="alert" role="alert">
+        Could not load this profile. Please try again later.
+      </div>
+      <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
+      <p role="status">{{ status }}</p>
     </div>
-    <p v-if="errorMessage" class="alert" role="alert">{{ errorMessage }}</p>
-    <p role="status">{{ status }}</p>
+    <section
+      v-if="state === 'ready' && profile && showPosts"
+      class="posts-section"
+      aria-labelledby="posts-heading"
+    >
+      <h2 id="posts-heading">Posts</h2>
+      <PostList
+        :key="postsVersion"
+        :list="`/api/profiles/${encodeURIComponent(profile.handle)}/posts`"
+        :heading-level="3"
+        @not-found="onPostsNotFound"
+      >
+        <template #empty>
+          <template v-if="profile.isOwner">
+            <p>You haven’t posted yet.</p>
+            <RouterLink class="button" :to="{ name: 'new-post' }">New post</RouterLink>
+          </template>
+          <p v-else>No posts to show.</p>
+        </template>
+      </PostList>
+    </section>
   </div>
 </template>
-
 <style scoped>
-.profile {
-  max-width: 36rem;
+.profile-summary > p:last-child:empty {
+  margin: 0;
 }
-
 .posts-section {
   margin-top: 1.5rem;
 }
