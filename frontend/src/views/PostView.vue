@@ -113,8 +113,8 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <article class="page post">
-    <h1>Post</h1>
+  <article class="page page--wide surface post">
+    <h1 class="visually-hidden">Post</h1>
     <p v-if="state === 'loading'" role="status">Loading post…</p>
     <PostUnavailable v-else-if="state === 'unavailable'" />
     <div v-else-if="state === 'error'">
@@ -149,6 +149,7 @@ async function confirmDelete() {
       <p class="story">{{ post.text }}</p>
       <img
         v-if="imageUrl && !imageFailed"
+        class="post-photo"
         :src="imageUrl"
         :alt="post.imageAltText ?? 'Post photo'"
         @error="imageFailed = true"
@@ -196,11 +197,10 @@ async function confirmDelete() {
 
 <style scoped>
 .post {
-  max-width: 36rem;
   overflow-wrap: anywhere;
 }
 aside {
-  background: #eef6ff;
+  background: var(--color-sage);
   border-left: 3px solid var(--color-accent);
   margin-top: 1rem;
   padding: 0.875rem;
@@ -212,20 +212,13 @@ h2 {
 .story {
   white-space: pre-wrap;
 }
-img {
-  display: block;
-  width: 100%;
-  max-height: 75vh;
-  object-fit: contain;
-  border-radius: 0.5rem;
-}
 .interactions {
   margin-top: 1rem;
 }
 footer {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #d6dae0;
+  border-top: 1px solid var(--color-divider);
 }
 .button {
   text-decoration: none;

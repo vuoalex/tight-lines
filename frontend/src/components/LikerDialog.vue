@@ -142,7 +142,7 @@ h2 {
 }
 
 .close:hover {
-  background: #eef1f4;
+  background: var(--color-sage);
 }
 
 .anonymous {

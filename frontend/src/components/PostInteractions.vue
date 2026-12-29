@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
-import { Heart } from "lucide-vue-next";
+import { Heart, MessageCircle } from "lucide-vue-next";
 import { postTitle, type Post } from "@/api/posts";
 import LikerDialog from "@/components/LikerDialog.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -41,39 +41,58 @@ async function toggleLike() {
 
 <template>
   <div ref="root" class="interactions">
-    <!-- aria-disabled keeps focus on the button while it saves. -->
-    <button
-      v-if="auth.isAuthenticated"
-      type="button"
-      class="like"
-      :aria-label="`Like ${postTitle(post)}`"
-      :aria-pressed="summary.likedByMe"
-      :aria-disabled="pending"
-      @click="toggleLike"
-    >
-      <Heart :size="22" :fill="summary.likedByMe ? 'currentColor' : 'none'" aria-hidden="true" />
-    </button>
-    <button
-      v-if="summary.likeCount"
-      ref="likeCountButton"
-      type="button"
-      class="like-count"
-      aria-haspopup="dialog"
-      @click="showLikers = true"
-    >
-      {{ likes }}<span class="visually-hidden"> for {{ postTitle(post) }}</span>
-    </button>
-    <span v-else>{{ likes }}</span>
-    <RouterLink :to="{ name: 'post', params: { id: post.id }, hash: '#comments' }">
-      {{ summary.commentCount }} {{ summary.commentCount === 1 ? "comment" : "comments"
-      }}<span class="visually-hidden"> on {{ postTitle(post) }}</span>
-    </RouterLink>
-    <RouterLink
-      v-if="!auth.isAuthenticated"
-      :to="{ name: 'login', query: { redirect: `/posts/${post.id}` } }"
-    >
-      Log in to like<span class="visually-hidden"> {{ postTitle(post) }}</span>
-    </RouterLink>
+    <div class="actions">
+      <div class="likes">
+        <!-- Keep the heart and the list of likers independently focusable. -->
+        <button
+          v-if="auth.isAuthenticated"
+          type="button"
+          class="like"
+          :aria-label="`Like ${postTitle(post)}`"
+          :aria-pressed="summary.likedByMe"
+          :aria-disabled="pending"
+          @click="toggleLike"
+        >
+          <Heart
+            :size="20"
+            :fill="summary.likedByMe ? 'currentColor' : 'none'"
+            aria-hidden="true"
+          />
+        </button>
+        <RouterLink
+          v-else
+          class="like"
+          :to="{ name: 'login', query: { redirect: `/posts/${post.id}` } }"
+          :aria-label="`Log in to like ${postTitle(post)}`"
+          title="Log in to like"
+        >
+          <Heart :size="20" aria-hidden="true" />
+        </RouterLink>
+        <button
+          v-if="summary.likeCount"
+          ref="likeCountButton"
+          type="button"
+          class="like-count"
+          aria-haspopup="dialog"
+          :aria-label="`${likes} for ${postTitle(post)}`"
+          title="See who liked this post"
+          @click="showLikers = true"
+        >
+          {{ summary.likeCount }}
+        </button>
+        <span v-else class="like-count">0<span class="visually-hidden"> likes</span></span>
+      </div>
+      <RouterLink
+        class="comments"
+        :to="{ name: 'post', params: { id: post.id }, hash: '#comments' }"
+      >
+        <MessageCircle :size="20" aria-hidden="true" />
+        {{ summary.commentCount }}
+        <span class="visually-hidden"
+          >{{ summary.commentCount === 1 ? "comment" : "comments" }} on {{ postTitle(post) }}</span
+        >
+      </RouterLink>
+    </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <LikerDialog v-if="showLikers" :post-id="post.id" @close="closeLikers" />
   </div>
@@ -81,27 +100,81 @@ async function toggleLike() {
 
 <style scoped>
 .interactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
-.like {
-  display: inline-grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: 0 -0.5rem 0 -0.625rem;
-  border: 0;
-  border-radius: 50%;
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.5rem;
+}
+
+.likes,
+.comments,
+.like,
+.like-count {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-accent);
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.likes,
+.comments {
+  /* Only these two controls sit above the card link. */
+  position: relative;
+  z-index: 1;
+  min-width: 5.5rem;
+  justify-content: center;
+}
+
+.comments {
+  gap: 0.5rem;
+  padding: 0 1rem;
+}
+
+button {
   background: transparent;
-  color: var(--color-muted);
+  border: 0;
+  font: inherit;
   cursor: pointer;
 }
 
-.like:hover {
-  background: #eef1f4;
+.like,
+.like-count {
+  flex: 1 1 auto;
+  padding: 0 0.25rem;
+}
+
+.like {
+  justify-content: end;
+  padding-left: 1rem;
+}
+.like-count {
+  justify-content: start;
+  padding-right: 1rem;
+}
+
+/* With zero likes the entire pill can toggle the heart. */
+.likes:has(span.like-count) .like::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.likes:hover,
+.comments:hover {
+  background: var(--color-sage);
+}
+
+button.like-count:hover {
+  text-decoration: underline;
 }
 
 .like[aria-pressed="true"] {
@@ -113,18 +186,7 @@ async function toggleLike() {
   cursor: progress;
 }
 
-.like-count {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .alert {
-  flex-basis: 100%;
-  margin: 0;
+  margin: 0.5rem 0 0;
 }
 </style>

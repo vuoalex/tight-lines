@@ -166,7 +166,7 @@ async function remove(comment: PostComment) {
 .discussion {
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid #d6dae0;
+  border-top: 1px solid var(--color-divider);
 }
 
 h2 {
@@ -183,7 +183,7 @@ ul {
 
 li {
   padding-block: 1rem;
-  border-top: 1px solid #d6dae0;
+  border-top: 1px solid var(--color-divider);
 }
 
 .body {

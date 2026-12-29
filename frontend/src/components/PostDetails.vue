@@ -30,8 +30,10 @@ defineProps<{ post: Post }>();
 <style scoped>
 dl {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.75rem 1.5rem;
+  background: var(--color-page);
+  padding: 0.875rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
 }
 
 dt {
@@ -41,7 +43,7 @@ dt {
 
 dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 </style>
