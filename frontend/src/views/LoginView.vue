@@ -53,7 +53,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page surface auth-page">
     <h1>Log in</h1>
 
     <form ref="formRef" class="form" novalidate @submit.prevent="onSubmit">

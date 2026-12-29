@@ -36,6 +36,6 @@ const viewKey = computed(() =>
   max-width: 28rem;
   padding: 0.5rem 1rem;
   border-left: 3px solid var(--color-accent);
-  background: #eef6ff;
+  background: var(--color-sage);
 }
 </style>

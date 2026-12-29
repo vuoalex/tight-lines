@@ -189,7 +189,7 @@ function reload() {
 </script>
 
 <template>
-  <div class="page editor">
+  <div class="page page--wide surface">
     <h1>{{ id === null ? "New post" : "Edit post" }}</h1>
     <p v-if="state === 'loading'" role="status">Loading post…</p>
     <PostUnavailable v-else-if="state === 'unavailable'" />
@@ -345,9 +345,6 @@ function reload() {
 </template>
 
 <style scoped>
-.editor {
-  max-width: 36rem;
-}
 .fields,
 section,
 .pair {
@@ -365,7 +362,7 @@ section,
 }
 section,
 details {
-  border-top: 1px solid #d6dae0;
+  border-top: 1px solid var(--color-divider);
   padding-top: 1rem;
 }
 summary {
@@ -391,8 +388,7 @@ img {
   width: 100%;
   max-height: 22rem;
   object-fit: contain;
-  border-radius: 0.5rem;
-  background: #f3f6f9;
+  background: var(--color-page);
 }
 .alert {
   flex-wrap: wrap;

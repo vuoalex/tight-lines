@@ -74,14 +74,6 @@ const temporaryAudience = computed(() => {
 </template>
 
 <style scoped>
-select {
-  font: inherit;
-  padding: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  background: white;
-  color: inherit;
-}
 label svg {
   vertical-align: middle;
 }

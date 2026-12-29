@@ -128,7 +128,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div ref="page" class="page">
+  <div ref="page" class="page page--wide surface">
     <h1>Settings</h1>
 
     <section aria-labelledby="profile-settings-heading">
@@ -220,7 +220,8 @@ async function onSubmit() {
   margin: 0;
   padding: 0.75rem 1rem 1rem;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: 0.625rem;
+  min-width: 0;
 }
 
 .radio-group legend {
@@ -235,6 +236,10 @@ async function onSubmit() {
   align-items: center;
 }
 
+.radio-option label {
+  cursor: pointer;
+  font-weight: 700;
+}
 .radio-option .field__hint {
   grid-column: 2;
 }

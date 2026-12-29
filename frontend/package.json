@@ -16,6 +16,7 @@
     "lint:fix": "oxlint . --fix && eslint . --fix --cache"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
     "lucide-vue-next": "^1.0.0",
     "pinia": "^4.0.3",
     "vue": "^3.5.42",
