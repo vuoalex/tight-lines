@@ -164,7 +164,7 @@ These test our own decisions and code, not behavior ASP.NET Core already guarant
 * **`FormField.vue`:** add a `multiline` prop that renders a `<textarea>`, and an optional `maxlength` that shows a live "n / 500" counter. The counter is linked through `aria-describedby` and not announced on every keystroke.
 * **`ProfileView.vue` (`/u/:handle`):**
   * `<h1>` with the display name (until it loads, the handle from the route), then `@handle` and the avatar.
-  * **Full profile:** bio (or "No bio yet."), and a "Member since" date.
+  * **Full profile:** show the bio only when it contains text. Keep the "Member since" date visible with or without a bio.
   * **Restricted:** "This profile is private." (Sprint 2 adds the follow and friend buttons here.)
   * **Owner:** an "Edit profile" link to `/settings`.
   * **404:** "No angler with this handle." with a link to the gallery. Other errors show the `role="alert"` pattern.
@@ -178,7 +178,7 @@ These test our own decisions and code, not behavior ASP.NET Core already guarant
     * Private: only you.
   * The form loads with `getProfile(auth.user.handle)`. It saves with `updateMyProfile`, then calls `auth.setDisplayName`, and shows "Profile saved." in a `role="status"` region.
   * Validation reuses `useFormErrors` (field errors and focus on the first error).
-* **`AppNavbar.vue`:** when signed in, `@handle` becomes a link to `/u/:handle`, and a "Settings" link is added.
+* **`AppNavbar.vue` and `AccountMenu.vue`** show the member's avatar, with My profile and Settings in the dropdown. The account button is named for the member's handle. Refresh the photo after a successful change and clear it on logout.
 
 ### WCAG 2.1 AA
 * The radio group uses `<fieldset>`/`<legend>`, and each option's description is linked through `aria-describedby`.
@@ -192,7 +192,7 @@ These test our own decisions and code, not behavior ASP.NET Core already guarant
 
 ### Manual
 1. `/u/<own handle>` shows the full profile with "Edit profile". The page title is `@handle – Tight Lines`.
-2. Changing the display name, bio and visibility in `/settings` shows "Profile saved." The navbar and the profile page reflect the change after a reload.
+2. Changing the display name, bio and visibility in `/settings` shows "Profile saved." The profile page reflects the change after a reload.
 3. Setting the profile to `Private` and opening it as a guest (or another member) shows "This profile is private." and no bio.
 4. `/u/does-not-exist` shows the not-found message. `/settings` as a guest goes to `/login?redirect=/settings`.
 5. On every client-side navigation, focus lands on the new page's `<h1>` (checked with the keyboard and a screen reader or DevTools).

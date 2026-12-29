@@ -1,5 +1,7 @@
 # Tight Lines — Project Plan & Architecture Overview
 
+See the [design system](design-system.md) for the planned visual style, responsive navigation and page layouts.
+
 ## 1. Overview & Goal
 Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.NET Core Minimal API) and Vue 3.
 

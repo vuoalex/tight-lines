@@ -8,7 +8,7 @@ Members can like, unlike and comment on any post they can open, including their 
 
 | Surface | Like button and count | Comment count | Discussion |
 |---|---|---|---|
-| Public gallery | Hidden | Hidden | Open the post |
+| Public gallery | Read-only count | Read-only count | Open the post |
 | Personal feed and profile posts | Yes | Link to the discussion | Open the post |
 | Post details | Yes | Yes | Read, write and delete comments |
 
@@ -87,7 +87,7 @@ All paths below are relative to `/api/posts/{id}`. Send `Cache-Control: no-store
 | `POST /comments` | JSON `{ body }` | `201` with `{ comment, commentCount }` |
 | `DELETE /comments/{commentId}` | No body | `200` with `{ commentCount }` |
 
-Add the three summary fields directly to the existing `PostResponse` and frontend `Post` type. Return them consistently on post details, create, edit and all three post lists. The gallery ignores them. Guests always receive `likedByMe: false`.
+Add the three summary fields directly to the existing `PostResponse` and frontend `Post` type. Return them consistently on post details, create, edit and all three post lists. Gallery cards read the viewer's counts from the same store as full cards. Guests always receive `likedByMe: false`.
 
 ```ts
 interface InteractionSummary {
@@ -197,7 +197,7 @@ Extend post responses and add the shared controls and cache updates. Show counts
 
 ### E. Vue — `feat(interactions): add discussions and the liker list`
 
-Check the comment link, dialog, summary and anonymous wording from §5, manual paging, failed requests, posting and deletion. Delete a comment that is already gone and verify that the other loaded comments stay. Return to the feed after commenting and verify its count and position. Switch accounts and confirm no earlier viewer's names, drafts or like state remain. Confirm the gallery still shows photos without interaction controls.
+Check the comment link, dialog, summary and anonymous wording from §5, manual paging, failed requests, posting and deletion. Delete a comment that is already gone and verify that the other loaded comments stay. Return to the feed after commenting and verify its count and position. Switch accounts and confirm no earlier viewer's names, drafts or like state remain. Open a gallery post, interact and go Back. Check the updated counts and restored position. Keep the counts read-only in the gallery.
 
 With a slow connection, submit a comment, leave the post and return before the save finishes. Verify that the comment appears exactly once and agrees with the count. Repeat with a deletion. Like a post that already has a like and immediately open the liker dialog. Check that the names and total agree after the save, then repeat with a failed unlike.
 

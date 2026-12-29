@@ -288,9 +288,9 @@ Register `setUnauthorizedHandler` with this logic:
 * **`ForbiddenView.vue` (`/forbidden`):** `<h1>Access denied</h1>`, a short explanation, and a link to the gallery.
 * **`AdminModerationView.vue` (`/admin`):** placeholder `<h1>Moderation</h1>`. On mount it calls `GET /api/admin/ping` and shows "Admin access confirmed" so the server-side role check is visible.
 * **`AppNavbar.vue`** (two-word name required by the `vue/multi-word-component-names` lint rule):
-  * Guest: Gallery, Log in, Register.
-  * Member: Gallery, Feed, New post, Settings, `@handle`, Log out button.
-  * Admin: same as Member, plus an Admin link.
+  * Guests see Gallery, Log in and Sign up. The logo opens the gallery.
+  * Members see Gallery, Feed and New post, with these actions in a bottom bar on mobile. The logo opens the feed.
+  * The avatar opens My profile, Settings and Log out. Admins also see Moderation. See [navigation](design-system.md#navigation) for hover, touch and keyboard behavior.
   * **Logout:** `<button type="button">`. Its handler awaits `auth.logout()`. Then, if the current route has `requiresAuth` or `requiresAdmin`, it calls `router.replace('/')`.
 
 ### WCAG 2.1 AA checklist

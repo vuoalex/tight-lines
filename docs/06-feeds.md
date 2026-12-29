@@ -98,7 +98,7 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 
 | Route | View | Access | Heading |
 |---|---|---|---|
-| `/` | Approved Public photos, replacing the API health page | Everyone | Public gallery |
+| `/` | Approved Public photos | Everyone | Gallery |
 | `/feed` | Personal feed | `requiresAuth` | Your feed |
 | `/u/:handle` | Post list below the existing profile | Full profile access required for the list | Posts (`<h2>`) |
 
@@ -111,11 +111,12 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 ### Post card
 
 * Lay the gallery out as a CSS grid with one column on phones and up to three on wider screens. Fill it row by row so that visual order matches keyboard order. All photos use the same box, which keeps the rows even.
-* Use an `<article>` with a heading that links to the post. Combine the species (or “Post” when absent) with the author, such as “Pike by Alice”. Use `<h2>` in the gallery and feed, and `<h3>` on profiles.
-* In the gallery, show only the approved photo, the heading and the author link. Open the post for the full story and optional details. In the feed and on profiles, show the avatar, author link, publication time, edited indicator, text, optional photo, date, location and any catch details.
-* Clamp long stories to about six lines with CSS. When the story is truncated, show a visible **Read more** cue that opens the full post through the existing post link.
-* Give the photo a fixed `aspect-ratio` with `object-fit: contain`, its alt text and `loading="lazy"`. The fixed box stops the page from jumping while photos load. If a photo fails, show its description.
-* Stretch the heading link over the photo instead of adding a second link to the same page.
+* Use an `<article>` with a heading that links to the post. Use `<h2>` in the gallery and feed, and `<h3>` on profiles.
+* Gallery captions lead with species and optional weight, or a short excerpt when species is absent. Show the avatar, linked handle, publication time and [read-only counts](05-interactions.md). Open the post to interact.
+* Feed and profile cards start with the byline. Keep a visually hidden heading such as “Pike by Alice” for the card link. Show the avatar, author link, relative publication time, edited indicator, text, optional photo, trip date, location and any catch details.
+* On feed and profile cards, show the story above the photo, as on individual posts. Clamp long stories to about six lines with CSS. When the story is truncated, show a visible **Read more** cue below the excerpt that opens the full post through the existing post link.
+* Use lazy loading and meaningful alt text. Feed and profile photos span the full card width at their natural aspect ratio. Reserve a 4:3 space until the dimensions are known and reuse them when returning to the list. Gallery previews fill an 8:5 frame for ordinary landscape photos and fit other shapes without cropping. If a photo fails, show its description.
+* Stretch the heading link across the card, including trip details and empty space. The avatar and author name or handle open the profile. Keep the like, liker list and discussion controls independent. Clicking the timestamp opens the post and hovering it shows the exact date.
 * On their own posts, owners also see the audience, “Awaiting review” or “Photo rejected”. Editing and deleting stay on the post page.
 
 ### Loading and empty states
@@ -128,8 +129,8 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 
 | Empty list | Message and next step |
 |---|---|
-| Gallery | “No public photos yet.” Link to **New post** or **Register**. |
-| Feed | “Your feed is empty. Follow people or add friends to see their posts here.” Link **Browse the gallery** to `/` and **View your posts** to the member's profile. |
+| Gallery | “No public photos yet” with a note about review. Link to **New post** or **Sign up**. |
+| Feed | “Your feed is empty” with a suggestion to follow anglers or add friends. Link **Browse the gallery** to `/` and **View your posts** to the member's profile. |
 | Own profile | “You haven’t posted yet.” Link to **New post**. |
 | Someone else's profile | “No posts to show.” |
 
