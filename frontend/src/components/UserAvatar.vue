@@ -43,5 +43,7 @@ watch(
   align-items: center;
   justify-content: center;
   color: var(--color-muted);
+  background: var(--color-sage);
+  border-radius: 50%;
 }
 </style>

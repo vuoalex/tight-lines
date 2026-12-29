@@ -1,8 +1,9 @@
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { defineStore } from "pinia";
 import * as authApi from "@/api/auth";
 import type { CurrentUser, LoginPayload, RegisterPayload } from "@/api/auth";
 import { ApiError } from "@/api/client";
+import { getProfile } from "@/api/profiles";
 
 export type { CurrentUser } from "@/api/auth";
 
@@ -13,6 +14,27 @@ export const useAuthStore = defineStore("auth", () => {
 
   const isAuthenticated = computed(() => user.value !== null);
   const isAdmin = computed(() => user.value?.roles.includes("Admin") ?? false);
+  const avatarUrl = ref<string | null>(null);
+
+  // The session has no avatar URL. Never hold up navigation for a profile photo.
+  let avatarRequest: AbortController | undefined;
+  function setAvatar(url: string | null) {
+    avatarRequest?.abort();
+    avatarUrl.value = url;
+  }
+
+  watch(user, async (member) => {
+    setAvatar(null);
+    if (!member) return;
+    avatarRequest = new AbortController();
+    const { signal } = avatarRequest;
+    try {
+      const profile = await getProfile(member.handle, signal);
+      if (!signal.aborted) avatarUrl.value = profile.avatarUrl;
+    } catch {
+      // UserAvatar displays its fallback when the profile is unavailable.
+    }
+  });
 
   let initPromise: Promise<void> | null = null;
 
@@ -82,6 +104,8 @@ export const useAuthStore = defineStore("auth", () => {
     loading,
     isAuthenticated,
     isAdmin,
+    avatarUrl,
+    setAvatar,
     init,
     register,
     login,

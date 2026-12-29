@@ -3,10 +3,12 @@ import { nextTick, ref } from "vue";
 import { ApiError } from "@/api/client";
 import { getProfile, removeAvatar, uploadAvatar } from "@/api/profiles";
 import { usePageSignal } from "@/composables/usePageSignal";
+import { useAuthStore } from "@/stores/auth";
 import ImageField from "./ImageField.vue";
 import UserAvatar from "./UserAvatar.vue";
 
 const props = defineProps<{ handle: string; initialUrl: string | null }>();
+const auth = useAuthStore();
 const signal = usePageSignal();
 const url = ref(props.initialUrl);
 const file = ref<File | null>(null);
@@ -36,7 +38,9 @@ async function save(remove: boolean) {
     file.value = null;
     status.value = remove ? "Avatar removed." : "Avatar uploaded.";
     const profile = await getProfile(props.handle, signal);
+    if (signal.aborted) return;
     url.value = profile.avatarUrl ? `${profile.avatarUrl}?v=${Date.now()}` : null;
+    auth.setAvatar(url.value);
   } catch (err) {
     if (signal.aborted) return;
     if (status.value) {
