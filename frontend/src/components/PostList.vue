@@ -1,9 +1,20 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import {
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import { ApiError } from "@/api/client";
 import { getPostPage, type PostListPath } from "@/api/feeds";
 import type { Post } from "@/api/posts";
+import { openPostKey } from "./PostLink.vue";
+import PostDialog from "./PostDialog.vue";
 import GalleryCard from "@/components/GalleryCard.vue";
 import PostCard from "@/components/PostCard.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
@@ -32,6 +43,17 @@ const status = ref("");
 const cards = useTemplateRef("cards");
 const moreButton = useTemplateRef("moreButton");
 const end = useTemplateRef("end");
+
+const selected = ref<{ id: number; comments: boolean } | null>(null);
+provide(openPostKey, (id, comments) => {
+  selected.value = { id, comments };
+});
+
+function closePost() {
+  const id = selected.value?.id;
+  selected.value = null;
+  if (id && !findPostLink(id)) focusPageHeading({ preventScroll: true });
+}
 
 async function load(manual: boolean) {
   if (loading.value) return;
@@ -154,6 +176,8 @@ onMounted(async () => {
         <PostCard v-else :post="post" :heading-level="headingLevel" />
       </template>
     </div>
+
+    <PostDialog v-if="selected" v-bind="selected" @close="closePost" />
 
     <p v-if="loading && !loaded && !failed" role="status">Loading posts…</p>
     <p v-if="failed && !loading" class="alert" role="alert">

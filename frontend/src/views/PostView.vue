@@ -14,16 +14,16 @@ import { pageStatus } from "@/router";
 import { focusComments, focusPageHeading } from "@/router/focusPageHeading";
 import { useAuthStore } from "@/stores/auth";
 import { useInteractionsStore } from "@/stores/interactions";
-import { usePostListsStore } from "@/stores/postLists";
 
+const emit = defineEmits<{ deleted: [] }>();
 const router = useRouter();
 const route = useRoute();
-const id = Number(route.params.id);
+const props = defineProps<{ postId?: number; comments?: boolean }>();
+const id = props.postId ?? Number(route.params.id);
 const viewer = useAuthStore().user;
 const interactions = useInteractionsStore();
-const lists = usePostListsStore();
 const signal = usePageSignal();
-let openAtComments = route.hash === "#comments";
+let openAtComments = props.postId ? props.comments : route.hash === "#comments";
 const post = ref<Post | null>(null);
 const state = ref<"loading" | "ready" | "unavailable" | "error">("loading");
 const imageFailed = ref(false);
@@ -57,6 +57,7 @@ async function load() {
       focusComments();
     }
   } catch (err) {
+    if (signal.aborted) return;
     if (err instanceof ApiError && err.status === 404) showUnavailable();
     else state.value = "error";
   }
@@ -66,7 +67,7 @@ async function load() {
 function showUnavailable() {
   post.value = null;
   state.value = "unavailable";
-  lists.removePost(id);
+  interactions.markUnavailable(id);
 }
 
 // A like, a comment or the liker list can reveal that the post is gone. Focus may disappear with it.
@@ -91,6 +92,11 @@ async function confirmDelete() {
   try {
     await deletePost(current, signal);
     if (signal.aborted) return;
+    if (props.postId) {
+      interactions.markUnavailable(id);
+      emit("deleted");
+      return;
+    }
     const failure = await router.push({
       name: "profile",
       params: { handle: current.author.handle },
@@ -113,8 +119,8 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <article class="page page--wide surface post">
-    <h1 class="visually-hidden">Post</h1>
+  <article class="surface post" :class="{ 'page page--wide': !postId }">
+    <h1 v-if="!postId" class="visually-hidden">Post</h1>
     <p v-if="state === 'loading'" role="status">Loading post…</p>
     <PostUnavailable v-else-if="state === 'unavailable'" />
     <div v-else-if="state === 'error'">

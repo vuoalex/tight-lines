@@ -5,7 +5,7 @@ const photoSizes = new WeakMap<Post, { width: number; height: number }>();
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
-import { RouterLink } from "vue-router";
+import PostLink from "./PostLink.vue";
 import { postImageUrl, postTitle, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
@@ -53,13 +53,9 @@ onBeforeUnmount(() => observer.disconnect());
     <!-- The heading link covers the card behind the author links and interaction controls. -->
     <div class="card__post">
       <component :is="`h${headingLevel}`" class="card__heading">
-        <RouterLink
-          :to="{ name: 'post', params: { id: post.id } }"
-          class="card__link"
-          :data-post-link="post.id"
-        >
+        <PostLink :post-id="post.id" class="card__link" :data-post-link="post.id">
           <span class="visually-hidden">{{ postTitle(post) }}</span>
-        </RouterLink>
+        </PostLink>
       </component>
       <p ref="story" class="story">{{ post.text }}</p>
       <!-- Screen readers already get the full story. -->

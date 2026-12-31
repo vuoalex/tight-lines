@@ -11,7 +11,7 @@ const absolute = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "
 </script>
 
 <script setup lang="ts">
-import { RouterLink } from "vue-router";
+import PostLink from "./PostLink.vue";
 
 const props = defineProps<{ datetime: string; short?: boolean; postId?: number }>();
 const published = computed(() => new Date(props.datetime));
@@ -41,9 +41,9 @@ onUnmounted(() => {
 
 <template>
   <!-- Keep the exact date hoverable above the stretched link without adding a tab stop. -->
-  <RouterLink v-if="postId" :to="{ name: 'post', params: { id: postId } }" tabindex="-1">
+  <PostLink v-if="postId" :post-id="postId" tabindex="-1">
     <time :datetime="datetime" :title="absolute.format(published)">{{ label }}</time>
-  </RouterLink>
+  </PostLink>
   <time v-else :datetime="datetime" :title="absolute.format(published)">{{ label }}</time>
 </template>
 

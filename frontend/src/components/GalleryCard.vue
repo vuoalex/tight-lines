@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
+import PostLink from "./PostLink.vue";
 import { Heart, MessageCircle } from "lucide-vue-next";
 import { postImageUrl, type Post } from "@/api/posts";
 import { useInteractionsStore } from "@/stores/interactions";
@@ -45,13 +46,9 @@ const title = computed(() => {
       <AuthorAvatar :author="post.author" :size="38" />
       <div class="details">
         <h2>
-          <RouterLink
-            class="post-link"
-            :to="{ name: 'post', params: { id: post.id } }"
-            :data-post-link="post.id"
-          >
+          <PostLink class="post-link" :post-id="post.id" :data-post-link="post.id">
             {{ title }}<span class="visually-hidden"> by @{{ post.author.handle }}</span>
-          </RouterLink>
+          </PostLink>
         </h2>
         <div class="byline">
           <RouterLink

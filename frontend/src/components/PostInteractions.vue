@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
+import PostLink from "./PostLink.vue";
 import { Heart, MessageCircle } from "lucide-vue-next";
 import { postTitle, type Post } from "@/api/posts";
 import LikerDialog from "@/components/LikerDialog.vue";
@@ -82,16 +83,13 @@ async function toggleLike() {
         </button>
         <span v-else class="like-count">0<span class="visually-hidden"> likes</span></span>
       </div>
-      <RouterLink
-        class="comments"
-        :to="{ name: 'post', params: { id: post.id }, hash: '#comments' }"
-      >
+      <PostLink class="comments" :post-id="post.id" comments>
         <MessageCircle :size="20" aria-hidden="true" />
         {{ summary.commentCount }}
         <span class="visually-hidden"
           >{{ summary.commentCount === 1 ? "comment" : "comments" }} on {{ postTitle(post) }}</span
         >
-      </RouterLink>
+      </PostLink>
     </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <LikerDialog v-if="showLikers" :post-id="post.id" @close="closeLikers" />
