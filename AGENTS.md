@@ -45,6 +45,14 @@ docker compose --profile prod up --build -d            # prod image on http://lo
 - Frontend: Vue 3 `<script setup lang="ts">`, plain CSS (no Tailwind / UI kits), `lucide-vue-next` icons.
   All HTTP goes through `frontend/src/api/` using relative `/api/...` paths (`credentials: 'same-origin'`).
 
+## Simplicity and MVP scope
+
+- Prefer straightforward code that is easy to read and explain.
+- Build for current requirements. If a rare edge case adds substantial complexity,
+  explain the trade-off before implementing it.
+- Preserve authorization, privacy and data integrity when simplifying.
+- Prioritize tests that cover meaningful business rules and realistic user scenarios.
+
 ## Workflow & testing
 
 - Check `docs/` for a feature spec before implementing anything non-trivial.
