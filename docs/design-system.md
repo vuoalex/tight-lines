@@ -67,13 +67,13 @@ Use the member's photo in a circular button, with the existing [UserAvatar](../f
 | Purpose | Discover approved public photos | Catch up with friends and followed anglers |
 | Header | Gallery heading, short introduction and optional lake illustration | Compact “Your feed” heading |
 | Layout | One, two or three columns as space allows, in reading order | One column, including text-only posts |
-| Card | Photo, short heading, avatar, handle, time and read-only counts | Byline, story, optional photo and trip details, like and discussion controls |
+| Card | Photo, short heading, avatar, handle, time and read-only counts | Byline, story and/or photo, optional trip details, like and discussion controls |
 
 **Gallery header.** Use a shallow sage band, roughly 140–180px tall on desktop. A decorative fishing landscape fades in from the right. Keep the heading on a solid background. The illustration lives in a CSS pseudo-element so it can be removed independently of the heading.
 
-**Photos.** On the feed, profiles and individual posts, show the story above the photo. The photo spans the card edge to edge at its original aspect ratio. Keep the byline, story and controls inset. Gallery previews use an 8:5 frame. Landscape photos with width-to-height ratios from 4:3 through 1.9 fill the gallery frame with a small center crop. Fit portraits, squares and panoramas inside the gallery frame. Reserve space before loading and show the description if the image fails.
+**Photos.** On the feed, profiles and individual posts, show the story above the photo when both are present. Omit the story on photo-only posts. The photo spans the card edge to edge at its original aspect ratio. Keep the byline, story and controls inset. Gallery previews use an 8:5 frame. Landscape photos with width-to-height ratios from 4:3 through 1.9 fill the gallery frame with a small center crop. Fit portraits, squares and panoramas inside the gallery frame. Reserve space before loading and show the description if the image fails.
 
-**Captions.** Lead with species and weight when available, for example “Northern pike · 6.4 kg”. A species alone works too. For a trip without a species, use a short excerpt from the post. Put the linked author and publication time below.
+**Captions.** Lead with species and weight when available, for example “Northern pike · 6.4 kg”. A species alone works too. Without a species, use a short excerpt from the story or, for photo-only posts, the photo description. Use “Photo” only if neither is available. Put the linked author and publication time below.
 
 **Card links.** The whole card opens the post, including the timestamp, trip details and padding. Keep interaction controls independent. The avatar, display name and handle open the author's profile on cards, post details and comments.
 

@@ -23,10 +23,6 @@ internal sealed record PostForm(
         }
 
         var text = Field("text", Post.MaxTextLength);
-        if (text is null)
-        {
-            errors["text"] = ["Post text is required."];
-        }
 
         var visibilityName = form["visibility"].ToString();
         if (!Enum.TryParse<VisibilityLevel>(visibilityName, out var visibility) ||
@@ -101,6 +97,11 @@ internal sealed record PostForm(
 
         var alt = Field("imageAltText", Post.MaxAltTextLength);
         var hasImage = image is not null || (action == ImageAction.Keep && existing?.ImageKey is not null);
+        if (!hasImage && text is null)
+        {
+            errors["text"] = ["Write a few words or add a photo."];
+        }
+
         if (hasImage && alt is null)
         {
             errors["imageAltText"] = ["Describe the photo."];

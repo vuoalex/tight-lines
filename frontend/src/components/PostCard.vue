@@ -57,7 +57,7 @@ onBeforeUnmount(() => observer.disconnect());
           <span class="visually-hidden">{{ postTitle(post) }}</span>
         </PostLink>
       </component>
-      <p ref="story" class="story">{{ post.text }}</p>
+      <p v-if="post.text" ref="story" class="story">{{ post.text }}</p>
       <!-- Screen readers already get the full story. -->
       <span v-if="truncated" class="read-more" aria-hidden="true">Read more</span>
 

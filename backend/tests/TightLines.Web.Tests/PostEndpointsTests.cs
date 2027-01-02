@@ -95,6 +95,35 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
     }
 
     [Fact]
+    public async Task PhotoOnlyPost_CanKeepOrReplaceThePhoto_ButRemovalRequiresText()
+    {
+        var owner = await TestMember.Register(factory);
+        var photo = TestImages.Png();
+        var created = await Save(owner.Client, text: "  ", image: photo, alt: "A campfire by the lake");
+        var post = await Read(created, HttpStatusCode.Created);
+        var id = post.GetProperty("id").GetInt32();
+        Assert.Equal("", post.GetProperty("text").GetString());
+        Assert.Equal("Pending", post.GetProperty("imageReviewStatus").GetString());
+
+        await Read(await Save(owner.Client, id, version: 1, action: "Keep", text: "", alt: "A campfire at dusk"));
+        await Read(await Save(owner.Client, id, version: 2, action: "Replace", text: "", image: photo, alt: "A tent"));
+
+        // A failed removal leaves the saved photo, description and version intact.
+        var removal = await Save(owner.Client, id, version: 3, action: "Remove", text: "  ");
+        var problem = await Read(removal, HttpStatusCode.BadRequest);
+        Assert.True(problem.GetProperty("errors").TryGetProperty("text", out _));
+        var saved = await Read(await owner.Client.GetAsync($"/api/posts/{id}"));
+        Assert.Equal("", saved.GetProperty("text").GetString());
+        Assert.Equal("A tent", saved.GetProperty("imageAltText").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync($"/api/posts/{id}/image")).StatusCode);
+
+        var textOnly = await Read(await Save(owner.Client, id, version: 3, action: "Remove", text: "Camping"));
+        Assert.Equal("Camping", textOnly.GetProperty("text").GetString());
+        Assert.Equal(JsonValueKind.Null, textOnly.GetProperty("imageUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, textOnly.GetProperty("imageAltText").ValueKind);
+    }
+
+    [Fact]
     public async Task WritesRequireAuthenticationAndFormToken_EvenWithoutAPhoto()
     {
         var guest = factory.CreateClient();
@@ -125,6 +154,11 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
     {
         var owner = await TestMember.Register(factory);
         var before = Files();
+        var detailsOnly = await Save(owner.Client, text: "   ",
+            extra: form => form.Add(new StringContent("Pike"), "species"));
+        var empty = await Read(detailsOnly, HttpStatusCode.BadRequest);
+        Assert.True(empty.GetProperty("errors").TryGetProperty("text", out _));
+
         var invalid = await Save(owner.Client, text: "   ", visibility: "3", image: TestImages.Png(), extra: form =>
         {
             form.Add(new StringContent("1.2345"), "weight");
@@ -133,7 +167,8 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
             form.Add(new StringContent(new string('x', 121)), "location");
         });
         var errors = (await Read(invalid, HttpStatusCode.BadRequest)).GetProperty("errors");
-        foreach (var field in new[] { "text", "visibility", "weight", "eventDate", "species", "location", "imageAltText" })
+        Assert.False(errors.TryGetProperty("text", out _));
+        foreach (var field in new[] { "visibility", "weight", "eventDate", "species", "location", "imageAltText" })
         {
             Assert.True(errors.TryGetProperty(field, out _), field);
         }

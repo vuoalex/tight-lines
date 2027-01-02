@@ -112,9 +112,9 @@ Apply all list and visibility filters in PostgreSQL before ordering by `CreatedA
 
 * Lay the gallery out as a CSS grid with one column on phones and up to three on wider screens. Fill it row by row so that visual order matches keyboard order. All photos use the same box, which keeps the rows even.
 * Use an `<article>` with a heading that links to the post. Use `<h2>` in the gallery and feed, and `<h3>` on profiles.
-* Gallery captions lead with species and optional weight, or a short excerpt when species is absent. Show the avatar, linked handle, publication time and [read-only counts](05-interactions.md). Open the post to interact.
-* Feed and profile cards start with the byline. Keep a visually hidden heading such as “Pike by Alice” for the card link. Show the avatar, author link, relative publication time, edited indicator, text, optional photo, trip date, location and any catch details.
-* On feed and profile cards, show the story above the photo, as on individual posts. Clamp long stories to about six lines with CSS. When the story is truncated, show a visible **Read more** cue below the excerpt that opens the full post through the existing post link.
+* Gallery captions use species with optional weight first, then the story, then the photo description. Limit story and description excerpts to 60 characters and append an ellipsis if truncated. Keep the full description as alt text. Fall back to “Photo” if all three are missing. Show the avatar, linked handle, publication time and [read-only counts](05-interactions.md). Open the post to interact.
+* Feed and profile cards start with the byline. Keep a visually hidden heading such as “Pike by Alice” for the card link. Show the avatar, author link, relative publication time, edited indicator and any story, photo, trip date, location and catch details.
+* On feed and profile cards, show the story above the photo when present, as on individual posts. Omit the story element on photo-only posts. Clamp long stories to about six lines with CSS. When the story is truncated, show a visible **Read more** cue below the excerpt that opens the full post through the existing post link.
 * Use lazy loading and meaningful alt text. Feed and profile photos span the full card width at their natural aspect ratio. Reserve a 4:3 space until the dimensions are known and reuse them when returning to the list. Gallery previews fill an 8:5 frame for ordinary landscape photos and fit other shapes without cropping. If a photo fails, show its description.
 * Stretch the heading link across the card, including trip details and empty space. The avatar and author name or handle open the profile. Keep the like, liker list and discussion controls independent. Clicking the timestamp opens the post and hovering it shows the exact date.
 * On their own posts, owners also see the audience, “Awaiting review” or “Photo rejected”. Editing and deleting stay on the post page.
@@ -174,7 +174,7 @@ Test against PostgreSQL with separate clients. `PostEndpointsTests` checks the s
 
 Add the API wrappers, card, shared list, routes and navigation. Walk through with a guest and two members, using only the keyboard.
 
-1. Browse the gallery as a guest. Only approved Public photos appear. Open a post and follow the author link. Log in and verify that `/feed` opens.
+1. Browse the gallery as a guest. Only approved Public photos appear. Check that a photo without species or a story uses the description for its caption and keeps the full alt text. Open a post and follow the author link. Log in and verify that `/feed` opens.
 2. Register a new member and check both empty-feed links. Follow someone from the gallery and verify that their visible photos and text-only posts appear in the feed.
 3. Load several pages by scrolling and by button. Check announcements and focus. Stop the API, verify the retry state, then start it again and continue.
 4. Follow, unfollow and block from a profile and verify that its post list changes with access. Log out on the gallery, the feed and a profile, and verify that no member-only posts remain.

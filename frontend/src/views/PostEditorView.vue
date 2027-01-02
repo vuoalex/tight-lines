@@ -58,6 +58,14 @@ const imageUrl = computed(() => {
   return `${original.value.imageUrl}?v=${original.value.version}`;
 });
 const hasImage = computed(() => !!file.value || !!imageUrl.value);
+const descriptionHint = computed(() => {
+  const hint =
+    "Help people who can’t see the photo. For example, “A campfire by a lake at sunset.”";
+  if (draft.visibility === "Public" && !draft.text.trim() && !draft.species.trim()) {
+    return hint + " The gallery will use this description as the caption.";
+  }
+  return hint;
+});
 
 watch(file, (photo, _, onCleanup) => {
   preview.value = "";
@@ -72,10 +80,10 @@ watch(imageUrl, () => {
 
 function changePhoto(photo: File | null, remove = false) {
   // A replacement needs its own photo description.
-  if (photo && !file.value) draft.imageAltText = "";
+  draft.imageAltText = photo ? "" : (original.value?.imageAltText ?? "");
   file.value = photo;
   removing.value = remove;
-  if (!photo) draft.imageAltText = original.value?.imageAltText ?? "";
+  if (hasImage.value && !draft.text.trim()) delete fieldErrors.value.text;
   delete fieldErrors.value.image;
   delete fieldErrors.value.imageAltText;
   if (!photo) document.getElementById("post-image")?.focus();
@@ -127,7 +135,7 @@ if (user) {
 
 function validate() {
   const errors: Record<string, string[]> = {};
-  if (!draft.text.trim()) errors.text = ["Write a few words to share."];
+  if (!hasImage.value && !draft.text.trim()) errors.text = ["Write a few words or add a photo."];
   if (!draft.visibility) errors.visibility = ["Choose who can see this post."];
   if (file.value && file.value.size > 5 * 1024 * 1024)
     errors.image = ["Choose a file up to 5 MiB."];
@@ -208,7 +216,8 @@ function reload() {
           id="post-text"
           v-model="draft.text"
           label="What would you like to share?"
-          required
+          :required="!hasImage"
+          :hint="hasImage ? 'Optional with a photo.' : 'You can add a photo instead.'"
           multiline
           :maxlength="2000"
           :errors="errorsFor('text')"
@@ -262,8 +271,8 @@ function reload() {
             v-if="hasImage"
             id="post-alt"
             v-model="draft.imageAltText"
-            label="Photo description"
-            hint="Describe what’s in the photo for people who can’t see it."
+            label="Describe your photo"
+            :hint="descriptionHint"
             required
             :maxlength="250"
             :errors="errorsFor('imageAltText')"

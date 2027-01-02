@@ -142,17 +142,17 @@ async function confirmDelete() {
         <strong>Awaiting review</strong>
         <p>
           Your profile limits this post to at most your followers and friends. Once approved, anyone
-          can see it. Removing the photo makes the post public immediately.
+          can see it. Saving with text alone makes the post public immediately.
         </p>
       </aside>
       <aside v-else-if="post.isOwner && post.imageReviewStatus === 'Rejected'">
         <strong>Photo rejected</strong>
         <p>
-          This post is still restricted. Edit it to replace the photo for review, remove it to
-          publish the rest of the post, or choose a smaller audience.
+          This post is still restricted. Edit it to replace the photo for review, publish with text
+          alone, or choose a smaller audience.
         </p>
       </aside>
-      <p class="story">{{ post.text }}</p>
+      <p v-if="post.text" class="story">{{ post.text }}</p>
       <img
         v-if="imageUrl && !imageFailed"
         class="post-photo"

@@ -4,7 +4,7 @@ Sprint 2 · [Project plan](project-plan.md) · [Profiles](02-profiles.md) · [So
 
 ## 1. Scope and decisions
 
-An angler can share any part of a fishing trip, from a catch to a campfire by the lake. Every post has text and a chosen audience. Date, location, a single photo, species and weight are all optional. A member can keep a private fishing log even with a public profile.
+An angler can share any part of a fishing trip, from a catch to a campfire by the lake. Each post has a chosen audience and contains text, one photo or both. Date, location, species and weight are optional. A member can keep a private fishing log even with a public profile.
 
 | Decision | MVP behavior | Reason |
 |---|---|---|
@@ -53,11 +53,11 @@ The table assumes no block. A pending friendship grants no access. A follower is
 
 When opening a new editor, load the signed-in member's own profile and preselect its `profileVisibility` once. Never overwrite a manual choice if the profile loads late. If loading fails, require the member to choose an audience. Editing always starts with the saved post visibility. The API stores the explicit choice on the post. Changing the profile later never rewrites that choice.
 
-Trim outer whitespace and preserve line breaks in post text. Treat blank optional fields as null. Render user content as plain text.
+Trim outer whitespace and preserve line breaks in post text. Store missing or blank post text as `""` and other blank optional fields as null. Render user content as plain text.
 
 | Field | Contract |
 |---|---|
-| `text` | Required, 1–2,000 characters after trimming. |
+| `text` | Up to 2,000 characters after trimming. Required unless the saved post will have a photo. Trip and catch details alone are insufficient. |
 | `visibility` | Required. Accept only `Private`, `Friends`, `Followers` or `Public`. Reject numeric values. |
 | `species` | Optional free text, up to 80 characters. |
 | `weight` | Optional kilograms, greater than zero, up to 9,999.999 kg. Accept up to three decimals and reject excess precision. Use a decimal point on the wire. |
@@ -76,7 +76,7 @@ On create, infer the action from the presence of a file. On edit, require an exp
 |---|---|---|
 | `Keep` | No file. Include alt text if a photo exists. | Retain the current file, or remain text-only. Allow correcting alt text. |
 | `Replace` | One new file and its alt text. | Add a first photo or replace the previous one with a new storage key. |
-| `Remove` | Existing photo, no file or alt text. | Clear the key and alt text. |
+| `Remove` | Existing photo and nonblank post text. No file or alt text. | Clear the key and alt text. |
 
 Reject contradictory combinations, multiple files and alt text without a photo. Compute the next review status on the server in this order.
 
@@ -139,7 +139,7 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 
 **Form protection.** The JSON-only assumption in [01-auth §2](01-auth.md) changes for multipart writes. Register ASP.NET Core antiforgery with `AddAntiforgery` and run `UseAntiforgery` after authentication and authorization. An authenticated `GET /api/auth/antiforgery` uses `GetAndStoreTokens` and returns `{ requestToken }` with `Cache-Control: no-store`. Fetch a fresh token before submitting a form and send it in the configured `X-CSRF-TOKEN` header with the same-origin cookie. Validate it on post and avatar form submissions, including text-only forms. See [ASP.NET Core antiforgery guidance](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
 
-**Response.** Return `id`, `author: { id, handle, displayName, avatarUrl }`, `isOwner`, `text`, `visibility`, `species`, `weight`, `location`, `eventDate`, `imageUrl`, `imageAltText`, `createdAt` and `updatedAt`. Use null for absent optional values. Only the owner receives `version` and `imageReviewStatus`. Use a relative API URL for the image. Keep the author summary independent of private profile fields. Everyone also receives `likeCount`, `likedByMe` and `commentCount` as specified in [05-interactions §4](05-interactions.md#4-api-contract).
+**Response.** Return `id`, `author: { id, handle, displayName, avatarUrl }`, `isOwner`, `text`, `visibility`, `species`, `weight`, `location`, `eventDate`, `imageUrl`, `imageAltText`, `createdAt` and `updatedAt`. Return `text: ""` for photo-only posts and null for other absent optional values. Only the owner receives `version` and `imageReviewStatus`. Use a relative API URL for the image. Keep the author summary independent of private profile fields. Everyone also receives `likeCount`, `likedByMe` and `commentCount` as specified in [05-interactions §4](05-interactions.md#4-api-contract).
 
 **Failures.** Use the existing ProblemDetails conventions and camelCase form errors.
 
@@ -156,10 +156,11 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 
 * Add typed wrappers under `frontend/src/api/`. Pass `FormData` through `apiFetch` and let the browser supply the multipart boundary. Use relative image URLs in `<img>` elements.
 * **New post** (`/posts/new`) is available from the signed-in navigation. **Edit post** (`/posts/:id/edit`) uses the same editor populated from the owner response. Guard both routes and reject an edit view without ownership. Explain each audience, including that friends qualify for Followers posts and anyone can see a released Public post even if the profile is Private.
+* Mark the story as required only when there is no photo. Update the label and hint when the author adds, removes or restores a photo.
 * Show **Date** and **Location** on every post form. Place only **Species** and **Weight** in the optional **Catch details** section. Start it collapsed unless the post already has a species or weight. Expand it when either field has a validation error. Collapsing the section preserves both values.
-* Show the current image, a local preview for a replacement, and clear controls to remove or undo a selection. Require meaningful alt text when a photo will remain. Revoke preview URLs when replaced or unmounted. Before saving a Public photo that needs review, explain who can see it now and that anyone can see it after approval. In Settings, explain that changing profile visibility can change access to pending and rejected Public posts.
+* Show the current image, a local preview for a replacement, and clear controls to remove or undo a selection. Require a meaningful photo description for alt text when a photo will remain. Tell the author when the gallery will use the description as its caption. Revoke preview URLs when replaced or unmounted. Before saving a Public photo that needs review, explain who can see it now and that anyone can see it after approval. In Settings, explain that changing profile visibility can change access to pending and rejected Public posts.
 * Prevent duplicate submits, keep input after validation errors and focus the first invalid field. On conflict, preserve the draft and offer to reload the latest version with a warning about discarding edits. Never silently retry a stale update.
-* **Post details** (`/posts/:id`) show the author link, text, optional date, location and catch details, photo with alt text, publication time and edited indicator. Only the owner sees **Edit**, **Delete**, the “Awaiting review” or “Photo rejected” label and recovery options. Refresh the image after replacement even when the path stays the same.
+* **Post details** (`/posts/:id`) show the author link, publication time and edited indicator. Show the story, photo with alt text, date, location and catch details when present. Only the owner sees **Edit**, **Delete**, the “Awaiting review” or “Photo rejected” label and recovery options. Refresh the image after replacement even when the path stays the same.
 * After create or edit, navigate to the saved post. Confirm deletion and return to the owner's profile on success. Use a generic unavailable view for `404`. On logout, account change or post ID change, clear previous content and previews, then ignore responses for the old viewer or route.
 * Use explicit labels, visible “required” text, keyboard-accessible controls and visible focus. Announce success via `role="status"` and errors via `role="alert"`. Restore focus after canceling deletion.
 
@@ -178,13 +179,13 @@ Add the shared processing code, antiforgery support and avatar endpoints. Test r
 Add the migration, reusable EF visibility query and post endpoints. Use `TightLinesWebFactory`, PostgreSQL, separate clients and isolated temporary uploads.
 
 1. Compare EF results with the Core matrix for guest, stranger, follower in each direction, pending friend, accepted friend, owner, blocked viewer and admin. Test post and image URLs independently. Seed approved, rejected and moderated states in test fixtures until Sprint 3.
-2. Exercise create, edit, replace, remove and delete. Verify validation boundaries, author identity, unchanged publication order, stale writes and failed non-owner writes. Check the stored review status after each transition. Reject missing antiforgery tokens even on a text-only create or edit.
+2. Exercise create, edit, replace, remove and delete. Allow creating, keeping and replacing a photo without text. Reject removing the only photo without adding text and verify the saved post is unchanged. Verify validation boundaries, author identity, unchanged publication order, stale writes and failed non-owner writes. Check the stored review status after each transition. Reject missing antiforgery tokens even on a text-only create or edit.
 3. Open an approved image, then block, unfollow, unfriend or narrow the audience. Reuse the same URL and verify access follows the new relationship. Check that profile privacy alone leaves an approved Public post readable.
 4. Force a failed upload and a database failure after storage. Verify no partial post, no loss of the original photo and cleanup of the unused replacement. Verify a missing file returns `404`.
 5. Change profile visibility while a Public photo is pending or rejected. Verify the post and photo follow the current audience without changing the saved visibility or review status. Approve a pending photo and confirm guest access even on a Private profile.
 
 ### D. Vue — `feat(posts): add the post editor, post details and avatar controls`
 
-Walk through the editor with the keyboard and two accounts. Start with a Friends profile. Verify the new editor preselects Friends, override it to Public and save with a photo. Confirm a friend can open the pending post and a guest cannot. Change the profile to Private and verify the friend loses access. Reopen the editor, check that Public is still selected, remove the photo and open the text as a guest. Check required alt text, upload errors, stale edits, logout during a request, delete confirmation and avatar fallback.
+Walk through the editor with the keyboard and two accounts. Start with a Friends profile. Verify the new editor preselects Friends, override it to Public and save a photo with a description and no story. Confirm a friend can open the pending post and a guest cannot. Change the profile to Private and verify the friend loses access. Reopen the editor, check that Public is still selected, remove the photo and verify text becomes required. Add text, save and open the post as a guest. Check required alt text, upload errors, stale edits, logout during a request, delete confirmation and avatar fallback.
 
 Run `dotnet test TightLines.slnx` from `backend/` and `npm run lint` and `npm run build` from `frontend/`. Keep commits independently green and ask for approval before each commit.

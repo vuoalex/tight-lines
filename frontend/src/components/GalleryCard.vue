@@ -22,10 +22,11 @@ function fitPhoto(event: Event) {
 }
 
 const title = computed(() => {
-  const { species, weight, text } = props.post;
+  const { species, weight, text, imageAltText } = props.post;
   if (species) return weight ? `${species} · ${weight} kg` : species;
-  const story = Array.from(text.trim());
-  return story.length > 60 ? story.slice(0, 60).join("").trimEnd() + "…" : text;
+  const caption = text.trim() || imageAltText?.trim() || "Photo";
+  const characters = Array.from(caption);
+  return characters.length > 60 ? characters.slice(0, 60).join("").trimEnd() + "…" : caption;
 });
 </script>
 

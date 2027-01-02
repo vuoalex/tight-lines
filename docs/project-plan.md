@@ -5,7 +5,7 @@ See the [design system](design-system.md) for the planned visual style, responsi
 ## 1. Overview & Goal
 Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.NET Core Minimal API) and Vue 3.
 
-* **Core value:** Anglers can keep a personal fishing log or share moments from a fishing trip (text with an optional date, location, photo and catch details) with a chosen audience (`Private`, `Friends`, `Followers`, or `Public`).
+* **Core value:** Anglers can keep a personal fishing log or share moments from a fishing trip (text, one photo or both, with optional date, location and catch details) with a chosen audience (`Private`, `Friends`, `Followers`, or `Public`).
 * **Discovery & moderation:** Guests and members browse approved Public photos in a public gallery; logged-in members get a personal chronological feed from people they follow and friends. Public posts with images require moderator approval before appearing publicly, and any visible post can be reported and moderated.
 * **Target audience:** Fishing enthusiasts who want a dedicated log and community without unrelated social media noise.
 
@@ -47,7 +47,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 | `/` | Public Gallery | Public | Browse approved Public photos; click through to public profiles and post details. |
 | `/login`, `/register` | Auth | Guest only | Sign up and log in; redirect authenticated users to `/feed`. |
 | `/feed` | Personal Feed | Member | Chronological feed of visible posts from followed anglers and friends. |
-| `/posts/new`, `/posts/:id/edit` | Post Editor | Member (owner) | Create/edit text, optional date, location and catch details (species and weight), visibility level, image upload + alt text. |
+| `/posts/new`, `/posts/:id/edit` | Post Editor | Member (owner) | Share text, one photo or both. Choose visibility and optionally add date, location and catch details (species and weight). |
 | `/posts/:id` | Post Details | Visibility-checked | View post and image, like, comment, report post. |
 | `/u/:handle` | User Profile | Visibility-checked | View bio and accessible posts; follow, send/accept friend request, or block. |
 | `/settings` | Account & Social | Member | Update display name, bio, profile visibility; manage pending friend requests and blocked users. |
@@ -61,7 +61,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 |---|---|---|
 | **Auth** | `POST /api/auth/register\|login\|logout`, `GET /api/auth/me\|antiforgery` | Identity cookie auth, session handling, roles, current user summary and antiforgery tokens for uploads. |
 | **Profiles & Social** | `GET /api/profiles/{handle}` (response includes `id`), `PUT /api/profiles/me`, `POST, DELETE /api/follows\|blocks/{userId}`, `POST, PUT, DELETE /api/friends/{userId}` | Profile visibility checks, editing your own profile, follow/unfollow, friend requests (a request to someone who already has a pending request to you auto-accepts it), and blocking (removing existing follows/friendships). |
-| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `GET /api/profiles/{handle}/posts`, `POST /api/posts`, `GET, PUT, DELETE /api/posts/{id}` | Create or edit a post with its optional photo in one multipart form. Visibility queries match Core rules and exclude `AutoHidden` and `Removed` posts. |
+| **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `GET /api/profiles/{handle}/posts`, `POST /api/posts`, `GET, PUT, DELETE /api/posts/{id}` | Create or edit a post containing text, one photo or both in one multipart form. Visibility queries match Core rules and exclude `AutoHidden` and `Removed` posts. |
 | **Interactions & Reports** | `POST, DELETE /api/posts/{id}/like`, `GET /api/posts/{id}/likes`, `GET, POST /api/posts/{id}/comments`, `DELETE /api/posts/{id}/comments/{commentId}`, `POST /api/posts/{id}/reports` | Likes with visible liker names, comments, and user reporting. See [05-interactions](05-interactions.md). |
 | **Protected Images** | `GET /api/posts/{id}/image`, `PUT, DELETE /api/profiles/me/avatar`, `GET /api/profiles/{handle}/avatar` | Store uploads outside `wwwroot`. Apply post access rules to post photos. Avatars are public at all profile levels. Both image routes honor blocks. |
 | **Admin Moderation** | `GET /api/admin/images/pending`, `POST /api/admin/images/{postId}/approve\|reject`, `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve\|dismiss`, `POST /api/admin/users/{userId}/ban` | Admin-only moderation actions updating `ImageReviewStatus`, `ModerationStatus`, and `Reports.Status`, and banning users. |
@@ -95,7 +95,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 
 ## 7. Accessibility (WCAG 2.1 Level AA)
 * **Keyboard:** All features usable via keyboard alone; visible focus styles; logical tab order; focus managed on view changes and form errors.
-* **Images:** Members can add alternative text (`ImageAltText`) to uploaded images.
+* **Images:** Every post photo requires a description (`ImageAltText`) that serves as its alt text.
 * **Color & Labels:** Required fields marked with visible `"required"` text (not color alone); minimum 4.5:1 text contrast; semantic HTML, explicit `<label>` elements, and `aria-label` on icon-only controls.
 * **Targets:** Buttons, menu items, and interactive controls sized for easy clicking.
 * **Verification:** Manual keyboard navigation, DevTools, and Lighthouse checks during development; automated `axe-core` + Playwright checks if time allows.
