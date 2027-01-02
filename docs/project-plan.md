@@ -6,13 +6,13 @@ See the [design system](design-system.md) for the planned visual style, responsi
 Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.NET Core Minimal API) and Vue 3.
 
 * **Core value:** Anglers can keep a personal fishing log or share moments from a fishing trip (text, one photo or both, with optional date, location and catch details) with a chosen audience (`Private`, `Friends`, `Followers`, or `Public`).
-* **Discovery & moderation:** Guests and members browse approved Public photos in a public gallery; logged-in members get a personal chronological feed from people they follow and friends. Public posts with images require moderator approval before appearing publicly, and any visible post can be reported and moderated.
+* **Discovery & moderation** — Guests and members can browse approved Public photos in the gallery. Members also get a chronological feed from friends and people they follow. Public photos require approval. Members can report visible posts and comments by other people.
 * **Target audience:** Fishing enthusiasts who want a dedicated log and community without unrelated social media noise.
 
 ### User Roles & Personas
 * **Guest visitor:** Browses public gallery, public posts, and public profiles without an account; signs up/logs in to interact.
-* **Member (Private fisherman / Social angler):** Creates and edits posts with chosen visibility, follows anglers, sends/accepts friend requests, blocks users, likes, comments, and reports posts.
-* **Admin (Moderator):** Reviews pending public images (approve/reject) and reported posts (dismiss/remove) via the admin panel, and can ban a user from the reported-posts queue. Admin accounts are config-seeded; there is no role management UI in the MVP.
+* **Member (Private fisherman / Social angler)** — Creates and edits posts, chooses an audience, follows anglers and manages friendships and blocks. Members can also like posts, leave comments and report content.
+* **Admin (Moderator)** — Reviews Public photos, handles reports on posts and comments, and manages bans and reversals. The MVP seeds admin accounts from configuration.
 
 ---
 
@@ -23,7 +23,8 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
    * New posts default to the author's profile visibility. The author can choose a different audience.
    * No image, or image on a non-public post (`Private`, `Friends`, `Followers`) → published immediately according to visibility level.
    * A photo on a `Public` post requires approval. Pending and rejected posts use the author's current profile audience, capped at Followers (including accepted friends). Approval releases the post publicly. See [04-posts §2](04-posts.md).
-4. **Admin:** Accesses Admin Panel (`/admin`) to approve/reject pending public images and review reported posts (dismiss, remove, or ban the author).
+4. **Reporting** — Members can report someone else's visible post or comment once. At 10 distinct open reports, the app hides that item pending review. Hiding a comment leaves the parent post visible.
+5. **Moderation** — Admins review photos and reports in `/admin`. Rejection keeps the post with its temporary audience and shares feedback only with the author. Removal hides the item from everyone on ordinary routes. Dismissal lifts an automatic hold and permanently closes the reports. Banning an author leaves reports open for a separate decision. See [07-moderation](07-moderation.md).
 
 ---
 
@@ -48,10 +49,10 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 | `/login`, `/register` | Auth | Guest only | Sign up and log in; redirect authenticated users to `/feed`. |
 | `/feed` | Personal Feed | Member | Chronological feed of visible posts from followed anglers and friends. |
 | `/posts/new`, `/posts/:id/edit` | Post Editor | Member (owner) | Share text, one photo or both. Choose visibility and optionally add date, location and catch details (species and weight). |
-| `/posts/:id` | Post Details | Visibility-checked | View post and image, like, comment, report post. |
+| `/posts/:id` | Post Details | Visibility-checked | View the post and photo, like, comment and report posts or comments. Authors can see photo rejection feedback. |
 | `/u/:handle` | User Profile | Visibility-checked | View bio and accessible posts; follow, send/accept friend request, or block. |
 | `/settings` | Account & Social | Member | Update display name, bio, profile visibility; manage pending friend requests and blocked users. |
-| `/admin` | Admin Panel | Admin role | Two moderation queues: approve/reject pending public images; review/dismiss/remove reported posts and ban their authors. |
+| `/admin` | Admin Panel | Admin role | Photo review, Reports and History. Review pending photos, handle grouped reports, ban authors and reverse eligible decisions. |
 
 ---
 
@@ -62,9 +63,14 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 | **Auth** | `POST /api/auth/register\|login\|logout`, `GET /api/auth/me\|antiforgery` | Identity cookie auth, session handling, roles, current user summary and antiforgery tokens for uploads. |
 | **Profiles & Social** | `GET /api/profiles/{handle}` (response includes `id`), `PUT /api/profiles/me`, `POST, DELETE /api/follows\|blocks/{userId}`, `POST, PUT, DELETE /api/friends/{userId}` | Profile visibility checks, editing your own profile, follow/unfollow, friend requests (a request to someone who already has a pending request to you auto-accepts it), and blocking (removing existing follows/friendships). |
 | **Posts & Feeds** | `GET /api/gallery`, `GET /api/feed`, `GET /api/profiles/{handle}/posts`, `POST /api/posts`, `GET, PUT, DELETE /api/posts/{id}` | Create or edit a post containing text, one photo or both in one multipart form. Visibility queries match Core rules and exclude `AutoHidden` and `Removed` posts. |
-| **Interactions & Reports** | `POST, DELETE /api/posts/{id}/like`, `GET /api/posts/{id}/likes`, `GET, POST /api/posts/{id}/comments`, `DELETE /api/posts/{id}/comments/{commentId}`, `POST /api/posts/{id}/reports` | Likes with visible liker names, comments, and user reporting. See [05-interactions](05-interactions.md). |
+| **Interactions** | `POST, DELETE /api/posts/{id}/like`, `GET /api/posts/{id}/likes`, `GET, POST /api/posts/{id}/comments`, `DELETE /api/posts/{id}/comments/{commentId}` | Likes with visible liker names and comments. See [05-interactions](05-interactions.md). |
+| **Member Reports** | `POST /api/posts/{postId}/reports`, `POST /api/posts/{postId}/comments/{commentId}/reports` | Report a visible post or comment. Duplicate submissions leave the original report unchanged. |
 | **Protected Images** | `GET /api/posts/{id}/image`, `PUT, DELETE /api/profiles/me/avatar`, `GET /api/profiles/{handle}/avatar` | Store uploads outside `wwwroot`. Apply post access rules to post photos. Avatars are public at all profile levels. Both image routes honor blocks. |
-| **Admin Moderation** | `GET /api/admin/images/pending`, `POST /api/admin/images/{postId}/approve\|reject`, `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve\|dismiss`, `POST /api/admin/users/{userId}/ban` | Admin-only moderation actions updating `ImageReviewStatus`, `ModerationStatus`, and `Reports.Status`, and banning users. |
+| **Admin Photo Review** | `GET /api/admin/images/pending`, `GET /api/admin/images/{postId}?version=…`, `POST /api/admin/images/{postId}/approve\|reject\|remove` | Review the current photo, approve or reject it, or remove the whole post. |
+| **Admin Reports** | `GET /api/admin/reports`, `GET /api/admin/reports/{kind}/{id}`, `POST /api/admin/reports/{kind}/{id}/dismiss\|remove\|ban` | Group open reports by target. Use `posts` or `comments` for `{kind}`. Dismiss reports, remove the item or ban its author. |
+| **Admin History** | `GET /api/admin/history`, `POST /api/admin/history/{actionId}/return-to-review\|restore\|unban` | Return a photo to review, restore removed content or unban a user. Dismissals are final. |
+
+Admin decisions on posts use the reviewed version. History requires a version only when returning a photo to review. See [07-moderation §5](07-moderation.md#5-http-contract) for request bodies and responses.
 
 ---
 
@@ -73,21 +79,25 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 > **Note on `Users`:** Backed by ASP.NET Core Identity (`AppUser : IdentityUser<int>`). Identity's built-in `UserName` (unique via `NormalizedUserName`) is the single database source of truth for the public `handle`, mapped to `handle` at the API/frontend boundary.
 
 ### Entities
-* **`Users` (`AppUser`):** `Id` (PK), `UserName` (UK, exposed as `handle`), `DisplayName` (non-unique), `Bio`, `AvatarKey`, `ProfileVisibility` (enum), `CreatedAt`.
+* **`Users` (`AppUser`):** `Id` (PK), `UserName` (UK, exposed as `handle`), `DisplayName` (non-unique), `Bio`, `AvatarKey`, `ProfileVisibility` (enum), `IsBanned`, `CreatedAt`.
 * **`Follows`:** `FollowerId` (PK, FK), `FolloweeId` (PK, FK), `CreatedAt`.
 * **`Friendships`:** `RequesterId` (PK, FK), `AddresseeId` (PK, FK), `Status` (enum), `CreatedAt`, `RespondedAt`. At most one row per pair: if `B` sends a request to `A` while `A → B` is pending, the existing row is accepted instead of a reverse row being created.
 * **`Blocks`:** `BlockerId` (PK, FK), `BlockedId` (PK, FK), `CreatedAt`.
-* **`Posts`:** `Id` (PK), `AuthorId` (FK), `Text`, `Visibility` (enum), `Species`, `Weight`, `Location`, `EventDate`, `ImageKey`, `ImageAltText`, `ImageReviewStatus` (enum), `ModerationStatus` (enum), `CreatedAt`, `UpdatedAt`, `Version` (concurrency token).
-* **`Comments`:** `Id` (PK), `PostId` (FK), `AuthorId` (FK), `Body`, `CreatedAt`.
+* **`Posts`:** `Id` (PK), `AuthorId` (FK), `Text`, `Visibility` (enum), `Species`, `Weight`, `Location`, `EventDate`, `ImageKey`, `ImageAltText`, `ImageReviewStatus` (enum), `ImageRejectionId` (nullable FK to the current rejection action), `ModerationStatus` (enum), `CreatedAt`, `UpdatedAt`, `Version` (concurrency token).
+* **`Comments`:** `Id` (PK), `PostId` (FK), `AuthorId` (FK), `Body`, `ModerationStatus` (enum), `CreatedAt`.
 * **`Likes`:** `PostId` (PK, FK), `UserId` (PK, FK), `CreatedAt`.
-* **`Reports`:** `Id` (PK), `PostId` (FK), `ReporterId` (FK), `Reason`, `Status` (enum), `ReviewedById` (FK), `ReviewedAt`, `CreatedAt`. Unique index on (`PostId`, `ReporterId`): one report per user per post.
+* **`Reports`** — `Id` (PK), `ReporterId` (FK), `PostId` or `CommentId` (exactly one FK), `Reason`, `Note`, `Status`, `CreatedAt`, `ClosingActionId` (nullable FK). Two filtered unique indexes enforce one report per member per target, even after closure.
+* **`ModerationActions`** — `Id` (PK), `AdminId` (FK), `Kind`, `TargetType`, `TargetId`, `Reason`, `Note`, `ReviewedImageKey` (internal), `CreatedAt`, `ReversesActionId` (nullable FK). Each reversal adds a history entry and retains the original decision.
 
-> **Note on bans (Sprint 3):** a ban uses either Identity's indefinite lockout or an `IsBanned` flag on `AppUser`; the choice is made in the moderation spec.
+> **Bans** — `AppUser.IsBanned` blocks login and authenticated writes and hides the member's profile, avatar, posts, comments and likes. A ban updates the Identity security stamp. Existing sessions can take up to one minute to expire. Unbanning preserves separate removal decisions.
 
 ### Domain Enums (`TightLines.Core`)
 * **`VisibilityLevel`:** `Private`, `Friends`, `Followers`, `Public`. One enum type shared by `AppUser.ProfileVisibility` and `Post.Visibility`; they are separate properties, so a user with a public profile can still publish a private post.
 * **`ImageReviewStatus`:** `NotRequired`, `Pending`, `Approved`, `Rejected`.
-* **`ModerationStatus`:** `Active`, `AutoHidden`, `Removed` (`AutoHidden` triggers automatically when a post hits the report threshold).
+* **`ModerationStatus`** — `Active`, `AutoHidden`, `Removed`. Posts and comments use the same `ModerationRules.AutoHideThreshold`.
+* **`ModerationReason`** — `Spam`, `Harassment`, `Inappropriate`, `Misleading`, `Unrelated`, `Other`. Available reasons depend on the action.
+* **`ModerationTarget`** — `Post`, `Comment`, `User`.
+* **`ModerationActionKind`** — `ApprovePhoto`, `RejectPhoto`, `Remove`, `Dismiss`, `Ban`, `ReturnToReview`, `Restore`, `Unban`. Older history entries may also contain `Reopen`.
 * **`FriendshipStatus`:** `Pending`, `Accepted`.
 * **`ReportStatus`:** `Open`, `Resolved`, `Dismissed`.
 
@@ -127,9 +137,9 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 * [x] **5 SP:** Build Vue frontend for main features (posts, feeds, social actions).
 
 ### Sprint 3 — Weeks 5–6 (15 SP)
-* [ ] **3 SP:** Implement image review, user reporting, and auto-hide rules using TDD + PostgreSQL integration tests.
-* [ ] **5 SP:** Build admin panel with moderation endpoints, including banning users from the reported-posts queue. Bans come with security-stamp revalidation (`SecurityStampValidatorOptions.ValidationInterval` = 1 minute, plus `UpdateSecurityStampAsync` on ban) so a banned user's session ends promptly.
-* [ ] **3 SP:** Run manual UI, keyboard, DevTools, and Lighthouse a11y checks and fix issues.
+* [x] **3 SP** — Implement photo review, post and comment reporting, and automatic hiding with Core and PostgreSQL integration tests.
+* [x] **5 SP** — Build the admin panel and endpoints for photo review, grouped reports, bans, history and reversals. See [07-moderation](07-moderation.md).
+* [ ] **3 SP** — Run manual UI, keyboard, DevTools and Lighthouse accessibility checks and fix issues. Include the [member and admin walkthrough](07-moderation.md#d-member-and-admin-ui) against the running API.
 * [ ] **3 SP:** Deploy MVP to a test environment (container host, managed PostgreSQL, persistent disk storage for images) and verify the live build.
 * [ ] **1 SP:** Add demo seed data and write `README.md` with clear setup steps.
 
@@ -138,3 +148,4 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 * **5 SP:** Multiple images per post.
 * **3 SP:** Add automated a11y tests (`axe-core` + Playwright).
 * **Role management UI** (promote/demote admins). Not needed for the MVP: admins are config-seeded.
+* **Missing photos in moderation** — Consider how moderators can resolve reports when a photo permanently fails to load.
