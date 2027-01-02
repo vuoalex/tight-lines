@@ -1,5 +1,6 @@
 import { apiFetch, submitForm } from "./client";
 import type { InteractionSummary } from "./interactions";
+import type { Explanation } from "./moderation";
 import type { VisibilityLevel } from "./profiles";
 import type { SocialUser } from "./social";
 
@@ -7,9 +8,9 @@ export interface PostAuthor extends SocialUser {
   avatarUrl: string | null;
 }
 
-interface PostDetails extends InteractionSummary {
+export interface PostContent {
   id: number;
-  author: PostAuthor;
+  author: SocialUser;
   text: string;
   visibility: VisibilityLevel;
   eventDate: string | null;
@@ -22,17 +23,22 @@ interface PostDetails extends InteractionSummary {
   updatedAt: string | null;
 }
 
+interface PostDetails extends PostContent, InteractionSummary {
+  author: PostAuthor;
+}
+
 export interface OwnPost extends PostDetails {
   isOwner: true;
   version: number;
   imageReviewStatus: "NotRequired" | "Pending" | "Rejected" | "Approved";
+  imageRejection?: Explanation | null;
 }
 
 export type Post = OwnPost | (PostDetails & { isOwner: false });
 
 export const postTitle = (post: Post) => `${post.species ?? "Post"} by ${post.author.displayName}`;
 
-export function postPhotoAlt(post: Post) {
+export function postPhotoAlt(post: PostContent) {
   if (post.imageAltText) return post.imageAltText;
   return [`Photo by @${post.author.handle}`, post.species, post.location]
     .filter(Boolean)

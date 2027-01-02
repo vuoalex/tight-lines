@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Post } from "@/api/posts";
+import type { PostContent } from "@/api/posts";
 
-defineProps<{ post: Post }>();
+defineProps<{ post: PostContent }>();
 </script>
 
 <template>

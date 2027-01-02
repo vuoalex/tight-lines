@@ -3,12 +3,14 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Pencil, Trash2 } from "lucide-vue-next";
 import { ApiError } from "@/api/client";
+import { reasonLabels } from "@/api/moderation";
 import { deletePost, getPost, postImageUrl, postPhotoAlt, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
 import PostDiscussion from "@/components/PostDiscussion.vue";
 import PostInteractions from "@/components/PostInteractions.vue";
 import PostUnavailable from "@/components/PostUnavailable.vue";
+import ReportButton from "@/components/ReportButton.vue";
 import { usePageSignal } from "@/composables/usePageSignal";
 import { pageStatus } from "@/router";
 import { focusComments, focusPageHeading } from "@/router/focusPageHeading";
@@ -27,6 +29,8 @@ let openAtComments = props.postId ? props.comments : route.hash === "#comments";
 const post = ref<Post | null>(null);
 const state = ref<"loading" | "ready" | "unavailable" | "error">("loading");
 const imageFailed = ref(false);
+const reportStatus = ref("");
+const notice = useTemplateRef("notice");
 const dialog = useTemplateRef("dialog");
 const deleteButton = useTemplateRef("deleteButton");
 const deleting = ref(false);
@@ -35,11 +39,11 @@ const conflict = ref(false);
 const imageUrl = computed(() => (post.value ? postImageUrl(post.value) : null));
 
 async function load() {
-  state.value = "loading";
+  // Keep the discussion mounted during a report refresh so a draft survives.
+  if (!post.value) state.value = "loading";
   deleteError.value = "";
   conflict.value = false;
   imageFailed.value = false;
-  post.value = null;
   try {
     const readStart = interactions.startRead();
     const result = await getPost(id, signal);
@@ -59,7 +63,10 @@ async function load() {
   } catch (err) {
     if (signal.aborted) return;
     if (err instanceof ApiError && err.status === 404) showUnavailable();
-    else state.value = "error";
+    else {
+      post.value = null;
+      state.value = "error";
+    }
   }
 }
 
@@ -82,6 +89,15 @@ watch(
 );
 
 void load();
+
+async function afterReport(message: string) {
+  reportStatus.value = "";
+  await nextTick();
+  reportStatus.value = message;
+  await nextTick();
+  notice.value?.focus();
+  await load();
+}
 
 async function confirmDelete() {
   const current = post.value;
@@ -121,6 +137,7 @@ async function confirmDelete() {
 <template>
   <article class="surface post" :class="{ 'page page--wide': !postId }">
     <h1 v-if="!postId" class="visually-hidden">Post</h1>
+    <div ref="notice" role="status" tabindex="-1">{{ reportStatus }}</div>
     <p v-if="state === 'loading'" role="status">Loading post…</p>
     <PostUnavailable v-else-if="state === 'unavailable'" />
     <div v-else-if="state === 'error'">
@@ -147,6 +164,8 @@ async function confirmDelete() {
       </aside>
       <aside v-else-if="post.isOwner && post.imageReviewStatus === 'Rejected'">
         <strong>Photo rejected</strong>
+        <p v-if="post.imageRejection">{{ reasonLabels[post.imageRejection.reason] }}</p>
+        <p v-if="post.imageRejection?.note" class="story">{{ post.imageRejection.note }}</p>
         <p>
           This post is still restricted. Edit it to replace the photo for review, publish with text
           alone, or choose a smaller audience.
@@ -196,6 +215,12 @@ async function confirmDelete() {
           </div>
         </dialog>
       </footer>
+      <ReportButton
+        v-else-if="viewer"
+        :post-id="post.id"
+        :handle="post.author.handle"
+        @done="afterReport"
+      />
       <PostDiscussion :post="post" />
     </template>
   </article>

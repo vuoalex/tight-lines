@@ -6,6 +6,7 @@ import { getComments, type PostComment } from "@/api/interactions";
 import type { Post } from "@/api/posts";
 import CommentForm from "@/components/CommentForm.vue";
 import PostByline from "@/components/PostByline.vue";
+import ReportButton from "@/components/ReportButton.vue";
 import { useInteractionPages } from "@/composables/useInteractionPages";
 import { useAuthStore } from "@/stores/auth";
 import { useInteractionsStore } from "@/stores/interactions";
@@ -24,6 +25,7 @@ const {
 } = useInteractionPages(props.post.id, getComments, ({ commentCount }) => ({ commentCount }));
 const pending = computed(() => interactions.pendingWrites.has(props.post.id));
 const status = ref("");
+const reportStatus = ref("");
 const heading = useTemplateRef("heading");
 const list = useTemplateRef("list");
 const dialog = useTemplateRef("dialog");
@@ -58,6 +60,17 @@ async function onAdded(comment: PostComment) {
     comments.value = [comment, ...comments.value];
   }
   await announce("Comment posted.");
+}
+
+async function afterReport(message: string) {
+  // The reported comment may now be hidden. Reload without losing the draft.
+  comments.value = [];
+  lastPage.value = null;
+  heading.value?.focus();
+  reportStatus.value = "";
+  await nextTick();
+  reportStatus.value = message;
+  await load();
 }
 
 function askToDelete(comment: PostComment) {
@@ -98,6 +111,7 @@ async function remove(comment: PostComment) {
   <section class="discussion" aria-labelledby="comments">
     <!-- Links to #comments move focus here. -->
     <h2 id="comments" ref="heading" tabindex="-1">Comments</h2>
+    <div role="status">{{ reportStatus }}</div>
 
     <CommentForm v-if="auth.isAuthenticated" :post="post" @added="onAdded" />
     <p v-else>
@@ -113,17 +127,26 @@ async function remove(comment: PostComment) {
         <p v-if="failedDeleteId === comment.id" class="alert" role="alert">
           Could not delete this comment. Please try again.
         </p>
-        <button
-          v-if="comment.canDelete"
-          type="button"
-          class="delete"
-          :aria-disabled="pending"
-          @click="askToDelete(comment)"
-        >
-          <Trash2 :size="16" aria-hidden="true" /> Delete<span class="visually-hidden">
-            comment by {{ comment.author.displayName }}</span
+        <div class="social-actions">
+          <button
+            v-if="comment.canDelete"
+            type="button"
+            class="delete"
+            :aria-disabled="pending"
+            @click="askToDelete(comment)"
           >
-        </button>
+            <Trash2 :size="16" aria-hidden="true" /> Delete<span class="visually-hidden">
+              comment by {{ comment.author.displayName }}</span
+            >
+          </button>
+          <ReportButton
+            v-if="auth.user && comment.author.id !== auth.user.id && !loading"
+            :post-id="post.id"
+            :comment-id="comment.id"
+            :handle="comment.author.handle"
+            @done="afterReport"
+          />
+        </div>
       </li>
     </ul>
     <p v-else-if="lastPage && !lastPage.nextCursor" class="social-empty">No comments yet.</p>
