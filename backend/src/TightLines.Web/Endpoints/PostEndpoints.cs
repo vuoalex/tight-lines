@@ -90,6 +90,10 @@ public static class PostEndpoints
         post.ImageReviewStatus = existing is null
             ? ImageReviewRules.ForCreate(input.Visibility, input.Image is not null)
             : ImageReviewRules.ForEdit(existing.State, input.Visibility, input.ImageAction);
+        if (post.ImageReviewStatus != ImageReviewStatus.Rejected)
+        {
+            post.ImageRejectionId = null;
+        }
         post.Text = input.Text;
         post.Visibility = input.Visibility;
         post.Species = input.Species;

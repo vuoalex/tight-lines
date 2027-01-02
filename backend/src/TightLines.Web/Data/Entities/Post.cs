@@ -22,6 +22,7 @@ public class Post
     public string? ImageKey { get; set; }
     public string? ImageAltText { get; set; }
     public ImageReviewStatus ImageReviewStatus { get; set; }
+    public int? ImageRejectionId { get; set; }
     public ModerationStatus ModerationStatus { get; set; } = ModerationStatus.Active;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }

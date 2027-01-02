@@ -8,6 +8,7 @@ public class AppUser : IdentityUser<int>
     public string DisplayName { get; set; } = string.Empty;
     public string? Bio { get; set; }
     public string? AvatarKey { get; set; }
+    public bool IsBanned { get; set; }
     public VisibilityLevel ProfileVisibility { get; set; } = VisibilityLevel.Public;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

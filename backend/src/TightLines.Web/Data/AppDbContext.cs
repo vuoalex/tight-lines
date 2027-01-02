@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using TightLines.Core.Enums;
+using TightLines.Core.Moderation;
 using TightLines.Web.Data.Entities;
 
 namespace TightLines.Web.Data;
@@ -14,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Like> Likes => Set<Like>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -47,6 +51,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             user.Property(u => u.DisplayName).HasMaxLength(64).IsRequired();
             user.Property(u => u.Bio).HasMaxLength(500);
             user.Property(u => u.AvatarKey).HasMaxLength(256);
+            user.Property(u => u.IsBanned).HasDefaultValue(false);
         });
 
         builder.Entity<Follow>(follow =>
@@ -76,6 +81,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Post>(post =>
         {
             post.HasOne(p => p.Author).WithMany().HasForeignKey(p => p.AuthorId);
+            post.HasOne<ModerationAction>().WithMany().HasForeignKey(p => p.ImageRejectionId);
             post.Property(p => p.Text).HasMaxLength(Post.MaxTextLength);
             post.Property(p => p.Species).HasMaxLength(Post.MaxSpeciesLength);
             post.Property(p => p.Weight).HasPrecision(7, 3);
@@ -90,6 +96,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             {
                 t.HasCheckConstraint("ck_posts_weight", "weight > 0");
                 t.HasCheckConstraint("ck_posts_image_alt", "image_key IS NOT NULL OR image_alt_text IS NULL");
+                t.HasCheckConstraint("ck_posts_image_rejection", "image_rejection_id IS NULL OR image_review_status = 'Rejected'");
                 t.HasCheckConstraint("ck_posts_image_review", """
                     visibility IN ('Private', 'Friends', 'Followers', 'Public') AND
                     CASE WHEN visibility = 'Public' AND image_key IS NOT NULL
@@ -114,7 +121,41 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             comment.HasOne(c => c.Post).WithMany().HasForeignKey(c => c.PostId);
             comment.HasOne(c => c.Author).WithMany().HasForeignKey(c => c.AuthorId);
             comment.Property(c => c.Body).HasMaxLength(Comment.MaxBodyLength);
+            comment.Property(c => c.ModerationStatus).HasDefaultValue(ModerationStatus.Active);
             comment.HasIndex(c => new { c.PostId, c.CreatedAt, c.Id }).IsDescending(false, true, true);
+        });
+
+        builder.Entity<Report>(report =>
+        {
+            report.HasOne<AppUser>().WithMany().HasForeignKey(r => r.ReporterId);
+            report.HasOne<Post>().WithMany().HasForeignKey(r => r.PostId).OnDelete(DeleteBehavior.Cascade);
+            report.HasOne<Comment>().WithMany().HasForeignKey(r => r.CommentId).OnDelete(DeleteBehavior.Cascade);
+            report.HasOne<ModerationAction>().WithMany().HasForeignKey(r => r.ClosingActionId);
+            report.Property(r => r.Note).HasMaxLength(ModerationRules.MaxNoteLength);
+
+            report.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_reports_one_target", "(post_id IS NULL) <> (comment_id IS NULL)");
+                t.HasCheckConstraint("ck_reports_closing_action", """
+                    (status = 'Open' AND closing_action_id IS NULL) OR
+                    (status IN ('Dismissed', 'Resolved') AND closing_action_id IS NOT NULL)
+                    """);
+            });
+
+            // Closed reports still prevent a second report by the same member.
+            report.HasIndex(r => new { r.PostId, r.ReporterId }).IsUnique().HasFilter("post_id IS NOT NULL");
+            report.HasIndex(r => new { r.CommentId, r.ReporterId }).IsUnique().HasFilter("comment_id IS NOT NULL");
+            report.HasIndex(r => new { r.PostId, r.CommentId, r.CreatedAt, r.Id }).HasFilter("status = 'Open'");
+        });
+
+        builder.Entity<ModerationAction>(action =>
+        {
+            action.HasOne<AppUser>().WithMany().HasForeignKey(a => a.AdminId).OnDelete(DeleteBehavior.Restrict);
+            action.HasOne<ModerationAction>().WithOne().HasForeignKey<ModerationAction>(a => a.ReversesActionId);
+            action.Property(a => a.Note).HasMaxLength(ModerationRules.MaxNoteLength);
+            action.Property(a => a.ReviewedImageKey).HasMaxLength(256);
+            action.HasIndex(a => new { a.CreatedAt, a.Id }).IsDescending();
+            action.HasIndex(a => new { a.TargetType, a.TargetId, a.Id });
         });
     }
 }

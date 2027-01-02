@@ -233,6 +233,12 @@ namespace TightLines.Web.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
 
+                    b.Property<bool>("IsBanned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_banned");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("lockout_enabled");
@@ -344,6 +350,14 @@ namespace TightLines.Web.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Active")
+                        .HasColumnName("moderation_status");
+
                     b.Property<int>("PostId")
                         .HasColumnType("integer")
                         .HasColumnName("post_id");
@@ -450,6 +464,78 @@ namespace TightLines.Web.Data.Migrations
                     b.ToTable("likes", (string)null);
                 });
 
+            modelBuilder.Entity("TightLines.Web.Data.Entities.ModerationAction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdminId")
+                        .HasColumnType("integer")
+                        .HasColumnName("admin_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.Property<int?>("ReversesActionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("reverses_action_id");
+
+                    b.Property<string>("ReviewedImageKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("reviewed_image_key");
+
+                    b.Property<int>("TargetId")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_actions");
+
+                    b.HasIndex("AdminId")
+                        .HasDatabaseName("ix_moderation_actions_admin_id");
+
+                    b.HasIndex("ReversesActionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_moderation_actions_reverses_action_id");
+
+                    b.HasIndex("CreatedAt", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_moderation_actions_created_at_id");
+
+                    b.HasIndex("TargetType", "TargetId", "Id")
+                        .HasDatabaseName("ix_moderation_actions_target_type_target_id_id");
+
+                    b.ToTable("moderation_actions", (string)null);
+                });
+
             modelBuilder.Entity("TightLines.Web.Data.Entities.Post", b =>
                 {
                     b.Property<int>("Id")
@@ -480,6 +566,10 @@ namespace TightLines.Web.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("image_key");
+
+                    b.Property<int?>("ImageRejectionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("image_rejection_id");
 
                     b.Property<string>("ImageReviewStatus")
                         .IsRequired()
@@ -532,6 +622,9 @@ namespace TightLines.Web.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_posts");
 
+                    b.HasIndex("ImageRejectionId")
+                        .HasDatabaseName("ix_posts_image_rejection_id");
+
                     b.HasIndex("CreatedAt", "Id")
                         .IsDescending()
                         .HasDatabaseName("ix_posts_created_at_id");
@@ -544,9 +637,88 @@ namespace TightLines.Web.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_posts_image_alt", "image_key IS NOT NULL OR image_alt_text IS NULL");
 
+                            t.HasCheckConstraint("ck_posts_image_rejection", "image_rejection_id IS NULL OR image_review_status = 'Rejected'");
+
                             t.HasCheckConstraint("ck_posts_image_review", "visibility IN ('Private', 'Friends', 'Followers', 'Public') AND\nCASE WHEN visibility = 'Public' AND image_key IS NOT NULL\n    THEN image_review_status IN ('Pending', 'Approved', 'Rejected')\n    ELSE image_review_status = 'NotRequired'\nEND");
 
                             t.HasCheckConstraint("ck_posts_weight", "weight > 0");
+                        });
+                });
+
+            modelBuilder.Entity("TightLines.Web.Data.Entities.Report", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ClosingActionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("closing_action_id");
+
+                    b.Property<int?>("CommentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("comment_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int?>("PostId")
+                        .HasColumnType("integer")
+                        .HasColumnName("post_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("ReporterId")
+                        .HasColumnType("integer")
+                        .HasColumnName("reporter_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reports");
+
+                    b.HasIndex("ClosingActionId")
+                        .HasDatabaseName("ix_reports_closing_action_id");
+
+                    b.HasIndex("ReporterId")
+                        .HasDatabaseName("ix_reports_reporter_id");
+
+                    b.HasIndex("CommentId", "ReporterId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reports_comment_id_reporter_id")
+                        .HasFilter("comment_id IS NOT NULL");
+
+                    b.HasIndex("PostId", "ReporterId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reports_post_id_reporter_id")
+                        .HasFilter("post_id IS NOT NULL");
+
+                    b.HasIndex("PostId", "CommentId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_reports_post_id_comment_id_created_at_id")
+                        .HasFilter("status = 'Open'");
+
+                    b.ToTable("reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reports_closing_action", "(status = 'Open' AND closing_action_id IS NULL) OR\n(status IN ('Dismissed', 'Resolved') AND closing_action_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_reports_one_target", "(post_id IS NULL) <> (comment_id IS NULL)");
                         });
                 });
 
@@ -698,6 +870,21 @@ namespace TightLines.Web.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TightLines.Web.Data.Entities.ModerationAction", b =>
+                {
+                    b.HasOne("TightLines.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_actions_users_admin_id");
+
+                    b.HasOne("TightLines.Web.Data.Entities.ModerationAction", null)
+                        .WithOne()
+                        .HasForeignKey("TightLines.Web.Data.Entities.ModerationAction", "ReversesActionId")
+                        .HasConstraintName("fk_moderation_actions_moderation_actions_reverses_action_id");
+                });
+
             modelBuilder.Entity("TightLines.Web.Data.Entities.Post", b =>
                 {
                     b.HasOne("TightLines.Web.Data.Entities.AppUser", "Author")
@@ -707,7 +894,39 @@ namespace TightLines.Web.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_posts_users_author_id");
 
+                    b.HasOne("TightLines.Web.Data.Entities.ModerationAction", null)
+                        .WithMany()
+                        .HasForeignKey("ImageRejectionId")
+                        .HasConstraintName("fk_posts_moderation_actions_image_rejection_id");
+
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("TightLines.Web.Data.Entities.Report", b =>
+                {
+                    b.HasOne("TightLines.Web.Data.Entities.ModerationAction", null)
+                        .WithMany()
+                        .HasForeignKey("ClosingActionId")
+                        .HasConstraintName("fk_reports_moderation_actions_closing_action_id");
+
+                    b.HasOne("TightLines.Web.Data.Entities.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_reports_comments_comment_id");
+
+                    b.HasOne("TightLines.Web.Data.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_reports_posts_post_id");
+
+                    b.HasOne("TightLines.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reports_users_reporter_id");
                 });
 #pragma warning restore 612, 618
         }
