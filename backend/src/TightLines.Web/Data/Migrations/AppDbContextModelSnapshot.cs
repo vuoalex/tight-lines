@@ -542,7 +542,7 @@ namespace TightLines.Web.Data.Migrations
 
                     b.ToTable("posts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_posts_image_alt", "(image_key IS NULL) = (image_alt_text IS NULL)");
+                            t.HasCheckConstraint("ck_posts_image_alt", "image_key IS NOT NULL OR image_alt_text IS NULL");
 
                             t.HasCheckConstraint("ck_posts_image_review", "visibility IN ('Private', 'Friends', 'Followers', 'Public') AND\nCASE WHEN visibility = 'Public' AND image_key IS NOT NULL\n    THEN image_review_status IN ('Pending', 'Approved', 'Rejected')\n    ELSE image_review_status = 'NotRequired'\nEND");
 

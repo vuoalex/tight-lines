@@ -64,7 +64,7 @@ Trim outer whitespace and preserve line breaks in post text. Store missing or bl
 | `location` | Optional free text, up to 120 characters. Show a reminder that everyone who sees the post can read this field. Never fill it from the image. |
 | `eventDate` | Optional calendar date, `YYYY-MM-DD`. Preserve the chosen day without time-zone conversion. Reject invalid dates and dates after today in the angler's local calendar in the UI. |
 | `image` | Optional single file, subject to §4. |
-| `imageAltText` | Required when the resulting post has a photo. Use 1–250 characters describing the photo. Clear when removing the photo. |
+| `imageAltText` | Optional description of up to 250 characters with a photo. Omitted or blank means null. Clear when removing the photo. |
 
 The server validates the calendar date independently. Allow up to tomorrow UTC to accommodate anglers ahead of UTC without collecting their time zone. The event date never changes the publication order.
 
@@ -74,8 +74,8 @@ On create, infer the action from the presence of a file. On edit, require an exp
 
 | Edit action | Required input | Result |
 |---|---|---|
-| `Keep` | No file. Include alt text if a photo exists. | Retain the current file, or remain text-only. Allow correcting alt text. |
-| `Replace` | One new file and its alt text. | Add a first photo or replace the previous one with a new storage key. |
+| `Keep` | No file. Send the current description to keep it. | Retain the current file, or remain text-only. Allow correcting alt text. |
+| `Replace` | One new file, optionally with its own description. | Add a first photo or replace the previous one with a new storage key. |
 | `Remove` | Existing photo and nonblank post text. No file or alt text. | Clear the key and alt text. |
 
 Reject contradictory combinations, multiple files and alt text without a photo. Compute the next review status on the server in this order.
@@ -96,7 +96,7 @@ Rejection applies to public distribution of the image. The author can replace it
 Add a `Post` entity and one `AddPosts` migration. Use the existing snake_case and string enum conventions.
 
 * `Id` is an integer key. `AuthorId` references `users.id` and comes from the authenticated identity. Store the fields above with `Weight` as `numeric(7,3)` and `EventDate` as a nullable PostgreSQL `date`.
-* Store nullable `ImageKey` and `ImageAltText` together. Enforce their pairing, positive weight when present, and the valid combinations of visibility, photo presence and review status in PostgreSQL.
+* Store nullable `ImageKey` and `ImageAltText`. In PostgreSQL, allow a photo without a description but reject a description without a photo. Enforce positive weight when present and the valid combinations of visibility, photo presence and review status.
 * Set `ModerationStatus` to `Active` on create. Only moderation code can change it. Set `CreatedAt` in UTC, leave `UpdatedAt` null until the first author edit, and preserve `CreatedAt` through edits. Order future lists by `CreatedAt DESC, Id DESC` to break ties. Index those columns globally and with `AuthorId` first.
 * Use an integer `Version` starting at 1 as an EF concurrency token. Require the version the owner last read on update and delete. Increment on every post update, including future review decisions. A stale write returns `409` while the post is still available to the owner. Likes, comments and reads leave the post version unchanged.
 * Hard-delete an active post after owner confirmation. When likes and comments arrive, cascade deletion to those rows. Retain the post ID and interactions on ordinary edits. Never reuse a previous image key.
@@ -158,7 +158,7 @@ Use one multipart write for the post and its optional photo. Keep the separate i
 * **New post** (`/posts/new`) is available from the signed-in navigation. **Edit post** (`/posts/:id/edit`) uses the same editor populated from the owner response. Guard both routes and reject an edit view without ownership. Explain each audience, including that friends qualify for Followers posts and anyone can see a released Public post even if the profile is Private.
 * Mark the story as required only when there is no photo. Update the label and hint when the author adds, removes or restores a photo.
 * Show **Date** and **Location** on every post form. Place only **Species** and **Weight** in the optional **Catch details** section. Start it collapsed unless the post already has a species or weight. Expand it when either field has a validation error. Collapsing the section preserves both values.
-* Show the current image, a local preview for a replacement, and clear controls to remove or undo a selection. Require a meaningful photo description for alt text when a photo will remain. Tell the author when the gallery will use the description as its caption. Revoke preview URLs when replaced or unmounted. Before saving a Public photo that needs review, explain who can see it now and that anyone can see it after approval. In Settings, explain that changing profile visibility can change access to pending and rejected Public posts.
+* Show the current image, a local preview for a replacement, and clear controls to remove or undo a selection. Offer **Describe your photo (optional)** with an example and explain when the gallery uses it as a caption. Clear the description on replacement. Use the full description as alt text when available. Otherwise identify the author and include species and location if present. Never infer what the photo depicts. Revoke preview URLs when replaced or unmounted. Before saving a Public photo that needs review, explain who can see it now and that anyone can see it after approval. In Settings, explain that changing profile visibility can change access to pending and rejected Public posts.
 * Prevent duplicate submits, keep input after validation errors and focus the first invalid field. On conflict, preserve the draft and offer to reload the latest version with a warning about discarding edits. Never silently retry a stale update.
 * **Post details** (`/posts/:id`) show the author link, publication time and edited indicator. Show the story, photo with alt text, date, location and catch details when present. Only the owner sees **Edit**, **Delete**, the “Awaiting review” or “Photo rejected” label and recovery options. Refresh the image after replacement even when the path stays the same.
 * After create or edit, navigate to the saved post. Confirm deletion and return to the owner's profile on success. Use a generic unavailable view for `404`. On logout, account change or post ID change, clear previous content and previews, then ignore responses for the old viewer or route.
@@ -186,6 +186,6 @@ Add the migration, reusable EF visibility query and post endpoints. Use `TightLi
 
 ### D. Vue — `feat(posts): add the post editor, post details and avatar controls`
 
-Walk through the editor with the keyboard and two accounts. Start with a Friends profile. Verify the new editor preselects Friends, override it to Public and save a photo with a description and no story. Confirm a friend can open the pending post and a guest cannot. Change the profile to Private and verify the friend loses access. Reopen the editor, check that Public is still selected, remove the photo and verify text becomes required. Add text, save and open the post as a guest. Check required alt text, upload errors, stale edits, logout during a request, delete confirmation and avatar fallback.
+Walk through the editor with the keyboard and two accounts. Start with a Friends profile. Verify the new editor preselects Friends, override it to Public and save a photo without a description or story. Confirm a friend can open the pending post and a guest cannot. Change the profile to Private and verify the friend loses access. Reopen the editor, check that Public is still selected, remove the photo and verify text becomes required. Add text, save and open the post as a guest. Check the fallback alt text, adding and clearing a description, upload errors, stale edits, logout during a request, delete confirmation and avatar fallback.
 
 Run `dotnet test TightLines.slnx` from `backend/` and `npm run lint` and `npm run build` from `frontend/`. Keep commits independently green and ask for approval before each commit.

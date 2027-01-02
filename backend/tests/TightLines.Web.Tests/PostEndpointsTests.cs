@@ -99,22 +99,24 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
     {
         var owner = await TestMember.Register(factory);
         var photo = TestImages.Png();
-        var created = await Save(owner.Client, text: "  ", image: photo, alt: "A campfire by the lake");
+        var created = await Save(owner.Client, text: "  ", image: photo);
         var post = await Read(created, HttpStatusCode.Created);
         var id = post.GetProperty("id").GetInt32();
         Assert.Equal("", post.GetProperty("text").GetString());
+        Assert.Equal(JsonValueKind.Null, post.GetProperty("imageAltText").ValueKind);
         Assert.Equal("Pending", post.GetProperty("imageReviewStatus").GetString());
 
-        await Read(await Save(owner.Client, id, version: 1, action: "Keep", text: "", alt: "A campfire at dusk"));
-        await Read(await Save(owner.Client, id, version: 2, action: "Replace", text: "", image: photo, alt: "A tent"));
+        var described = await Read(await Save(owner.Client, id, version: 1, action: "Keep", text: "", alt: "A campfire"));
+        Assert.Equal("A campfire", described.GetProperty("imageAltText").GetString());
+        await Read(await Save(owner.Client, id, version: 2, action: "Replace", text: "", image: photo, alt: "  "));
 
-        // A failed removal leaves the saved photo, description and version intact.
+        // A failed removal leaves the saved photo and version intact.
         var removal = await Save(owner.Client, id, version: 3, action: "Remove", text: "  ");
         var problem = await Read(removal, HttpStatusCode.BadRequest);
         Assert.True(problem.GetProperty("errors").TryGetProperty("text", out _));
         var saved = await Read(await owner.Client.GetAsync($"/api/posts/{id}"));
         Assert.Equal("", saved.GetProperty("text").GetString());
-        Assert.Equal("A tent", saved.GetProperty("imageAltText").GetString());
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("imageAltText").ValueKind);
         Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync($"/api/posts/{id}/image")).StatusCode);
 
         var textOnly = await Read(await Save(owner.Client, id, version: 3, action: "Remove", text: "Camping"));
@@ -168,7 +170,7 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
         });
         var errors = (await Read(invalid, HttpStatusCode.BadRequest)).GetProperty("errors");
         Assert.False(errors.TryGetProperty("text", out _));
-        foreach (var field in new[] { "visibility", "weight", "eventDate", "species", "location", "imageAltText" })
+        foreach (var field in new[] { "visibility", "weight", "eventDate", "species", "location" })
         {
             Assert.True(errors.TryGetProperty(field, out _), field);
         }
@@ -224,10 +226,11 @@ public class PostEndpointsTests(TightLinesWebFactory factory)
         (await owner.Client.PostAsync(follower.Block, null)).EnsureSuccessStatusCode();
         await AssertAccess(follower.Client, id, false);
 
-        var keep = await Read(await Save(owner.Client, id, version: 2, action: "Keep", alt: "Trout on a net"));
+        // Clearing the description does not change approval for the same photo.
+        var keep = await Read(await Save(owner.Client, id, version: 2, action: "Keep"));
+        Assert.Equal(JsonValueKind.Null, keep.GetProperty("imageAltText").ValueKind);
         Assert.Equal("Approved", keep.GetProperty("imageReviewStatus").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, (await Save(owner.Client, id, version: 3, action: "Replace")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Save(owner.Client, id, version: 3, action: "Keep")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Save(owner.Client, id, version: 3, action: "Remove", image: png)).StatusCode);
         Assert.True(File.Exists(first));
         var replaced = await Read(await Save(owner.Client, id, "Public", 3, "Replace", png, "Another trout"));

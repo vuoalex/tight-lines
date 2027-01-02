@@ -6,7 +6,7 @@ const photoSizes = new WeakMap<Post, { width: number; height: number }>();
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import PostLink from "./PostLink.vue";
-import { postImageUrl, postTitle, type Post } from "@/api/posts";
+import { postImageUrl, postPhotoAlt, postTitle, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
 import PostInteractions from "@/components/PostInteractions.vue";
@@ -62,7 +62,7 @@ onBeforeUnmount(() => observer.disconnect());
       <span v-if="truncated" class="read-more" aria-hidden="true">Read more</span>
 
       <p v-if="imageUrl && imageFailed" class="photo--failed">
-        Photo unavailable. {{ post.imageAltText }}
+        Photo unavailable. {{ postPhotoAlt(post) }}
       </p>
       <img
         v-else-if="imageUrl"
@@ -70,7 +70,7 @@ onBeforeUnmount(() => observer.disconnect());
         v-bind="photoSizes.get(post) ?? { width: 4, height: 3 }"
         loading="lazy"
         :src="imageUrl"
-        :alt="post.imageAltText ?? 'Post photo'"
+        :alt="postPhotoAlt(post)"
         @load="rememberPhotoSize"
         @error="imageFailed = true"
       />

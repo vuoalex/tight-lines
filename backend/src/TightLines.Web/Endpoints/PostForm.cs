@@ -102,11 +102,7 @@ internal sealed record PostForm(
             errors["text"] = ["Write a few words or add a photo."];
         }
 
-        if (hasImage && alt is null)
-        {
-            errors["imageAltText"] = ["Describe the photo."];
-        }
-        else if (!hasImage && alt is not null)
+        if (!hasImage && alt is not null)
         {
             errors["imageAltText"] = ["Remove the description when there is no photo."];
         }

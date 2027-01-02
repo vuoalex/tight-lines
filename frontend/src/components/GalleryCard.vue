@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import PostLink from "./PostLink.vue";
 import { Heart, MessageCircle } from "lucide-vue-next";
-import { postImageUrl, type Post } from "@/api/posts";
+import { postImageUrl, postPhotoAlt, type Post } from "@/api/posts";
 import { useInteractionsStore } from "@/stores/interactions";
 import RelativeTime from "./RelativeTime.vue";
 import AuthorAvatar from "./AuthorAvatar.vue";
@@ -38,11 +38,11 @@ const title = computed(() => {
       :class="{ 'photo--fill': fillFrame }"
       :src="imageUrl"
       loading="lazy"
-      :alt="post.imageAltText ?? 'Post photo'"
+      :alt="postPhotoAlt(post)"
       @load="fitPhoto"
       @error="imageFailed = true"
     />
-    <p v-else class="photo failed">Photo unavailable. {{ post.imageAltText }}</p>
+    <p v-else class="photo failed">Photo unavailable. {{ postPhotoAlt(post) }}</p>
     <div class="caption">
       <AuthorAvatar :author="post.author" :size="38" />
       <div class="details">

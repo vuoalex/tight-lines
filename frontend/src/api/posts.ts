@@ -32,6 +32,13 @@ export type Post = OwnPost | (PostDetails & { isOwner: false });
 
 export const postTitle = (post: Post) => `${post.species ?? "Post"} by ${post.author.displayName}`;
 
+export function postPhotoAlt(post: Post) {
+  if (post.imageAltText) return post.imageAltText;
+  return [`Photo by @${post.author.handle}`, post.species, post.location]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** A replaced photo keeps its path, so the version makes the owner's browser load the new one. */
 export function postImageUrl(post: Post) {
   if (!post.imageUrl) return null;

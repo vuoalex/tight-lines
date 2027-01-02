@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Pencil, Trash2 } from "lucide-vue-next";
 import { ApiError } from "@/api/client";
-import { deletePost, getPost, postImageUrl, type Post } from "@/api/posts";
+import { deletePost, getPost, postImageUrl, postPhotoAlt, type Post } from "@/api/posts";
 import PostDetails from "@/components/PostDetails.vue";
 import PostByline from "@/components/PostByline.vue";
 import PostDiscussion from "@/components/PostDiscussion.vue";
@@ -157,10 +157,10 @@ async function confirmDelete() {
         v-if="imageUrl && !imageFailed"
         class="post-photo"
         :src="imageUrl"
-        :alt="post.imageAltText ?? 'Post photo'"
+        :alt="postPhotoAlt(post)"
         @error="imageFailed = true"
       />
-      <p v-if="imageFailed" role="alert">Photo unavailable. {{ post.imageAltText }}</p>
+      <p v-if="imageFailed" role="alert">Photo unavailable. {{ postPhotoAlt(post) }}</p>
       <PostDetails :post="post" />
       <PostInteractions class="interactions" :post="post" />
       <footer v-if="post.isOwner">

@@ -89,7 +89,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             post.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_posts_weight", "weight > 0");
-                t.HasCheckConstraint("ck_posts_image_alt", "(image_key IS NULL) = (image_alt_text IS NULL)");
+                t.HasCheckConstraint("ck_posts_image_alt", "image_key IS NOT NULL OR image_alt_text IS NULL");
                 t.HasCheckConstraint("ck_posts_image_review", """
                     visibility IN ('Private', 'Friends', 'Followers', 'Public') AND
                     CASE WHEN visibility = 'Public' AND image_key IS NOT NULL

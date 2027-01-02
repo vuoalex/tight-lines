@@ -95,7 +95,7 @@ Tight Lines is a six-week MVP social platform for anglers built on .NET 10 (ASP.
 
 ## 7. Accessibility (WCAG 2.1 Level AA)
 * **Keyboard:** All features usable via keyboard alone; visible focus styles; logical tab order; focus managed on view changes and form errors.
-* **Images:** Every post photo requires a description (`ImageAltText`) that serves as its alt text.
+* **Images:** Encourage an optional photo description (`ImageAltText`). When absent, provide context using the author and any species and location supplied.
 * **Color & Labels:** Required fields marked with visible `"required"` text (not color alone); minimum 4.5:1 text contrast; semantic HTML, explicit `<label>` elements, and `aria-label` on icon-only controls.
 * **Targets:** Buttons, menu items, and interactive controls sized for easy clicking.
 * **Verification:** Manual keyboard navigation, DevTools, and Lighthouse checks during development; automated `axe-core` + Playwright checks if time allows.

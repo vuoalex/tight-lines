@@ -62,7 +62,7 @@ const descriptionHint = computed(() => {
   const hint =
     "Help people who can’t see the photo. For example, “A campfire by a lake at sunset.”";
   if (draft.visibility === "Public" && !draft.text.trim() && !draft.species.trim()) {
-    return hint + " The gallery will use this description as the caption.";
+    return hint + " If you add a description, it will also be the gallery caption.";
   }
   return hint;
 });
@@ -79,7 +79,7 @@ watch(imageUrl, () => {
 });
 
 function changePhoto(photo: File | null, remove = false) {
-  // A replacement needs its own photo description.
+  // Don't reuse the previous photo's description for a replacement.
   draft.imageAltText = photo ? "" : (original.value?.imageAltText ?? "");
   file.value = photo;
   removing.value = remove;
@@ -139,8 +139,6 @@ function validate() {
   if (!draft.visibility) errors.visibility = ["Choose who can see this post."];
   if (file.value && file.value.size > 5 * 1024 * 1024)
     errors.image = ["Choose a file up to 5 MiB."];
-  if (hasImage.value && !draft.imageAltText.trim())
-    errors.imageAltText = ["Describe what’s in the photo."];
   const date = formRef.value?.querySelector<HTMLInputElement>("#post-date");
   if (date?.validity.badInput) {
     errors.eventDate = ["Enter a complete date."];
@@ -271,9 +269,8 @@ function reload() {
             v-if="hasImage"
             id="post-alt"
             v-model="draft.imageAltText"
-            label="Describe your photo"
+            label="Describe your photo (optional)"
             :hint="descriptionHint"
-            required
             :maxlength="250"
             :errors="errorsFor('imageAltText')"
           />
