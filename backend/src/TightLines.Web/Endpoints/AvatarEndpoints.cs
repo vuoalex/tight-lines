@@ -24,7 +24,7 @@ internal static class AvatarEndpoints
     {
         context.Response.Headers.CacheControl = "no-store";
         var normalized = users.NormalizeName(handle);
-        var owners = db.Users.Where(u => u.NormalizedUserName == normalized);
+        var owners = db.Users.Where(u => !u.IsBanned && u.NormalizedUserName == normalized);
         if (int.TryParse(users.GetUserId(context.User), out var viewerId))
         {
             var blocked = db.BlockedInEitherDirection(viewerId);

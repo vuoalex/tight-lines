@@ -63,11 +63,12 @@ public static class InteractionEndpoints
             await db.Likes.Where(l => l.PostId == id && l.UserId == viewerId).ExecuteDeleteAsync(ct);
         }
 
+        var likes = db.ActiveLikes();
         var state = await db.VisiblePosts(viewerId)
             .Where(p => p.Id == id)
             .Select(p => new LikeState(
-                db.Likes.Count(l => l.PostId == p.Id),
-                db.Likes.Any(l => l.PostId == p.Id && l.UserId == viewerId)))
+                likes.Count(l => l.PostId == p.Id),
+                likes.Any(l => l.PostId == p.Id && l.UserId == viewerId)))
             .SingleOrDefaultAsync(ct);
         if (state is null)
         {
@@ -82,13 +83,14 @@ public static class InteractionEndpoints
         CancellationToken ct)
     {
         var viewerId = user.ViewerId();
+        var likes = db.ActiveLikes();
         var identifiable = db.IdentifiableLikes(viewerId).Where(l => l.PostId == id);
 
         // Each page reads access, counts and identities from the same PostgreSQL snapshot.
         await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var counts = await db.VisiblePosts(viewerId)
             .Where(p => p.Id == id)
-            .Select(p => new { All = db.Likes.Count(l => l.PostId == p.Id), Identifiable = identifiable.Count() })
+            .Select(p => new { All = likes.Count(l => l.PostId == p.Id), Identifiable = identifiable.Count() })
             .SingleOrDefaultAsync(ct);
         if (counts is null)
         {
@@ -198,7 +200,7 @@ public static class InteractionEndpoints
             return PostEndpoints.Missing();
         }
 
-        var saved = await ToPostComments(db.Comments.Where(c => c.Id == comment.Id), viewerId)
+        var saved = await ToPostComments(db.VisibleComments(viewerId).Where(c => c.Id == comment.Id), viewerId)
             .SingleOrDefaultAsync(ct);
         var count = await GetVisiblePostCommentCount(id, viewerId, db, ct);
         if (saved is null || count is null)

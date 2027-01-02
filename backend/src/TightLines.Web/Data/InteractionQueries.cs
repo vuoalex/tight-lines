@@ -5,6 +5,10 @@ namespace TightLines.Web.Data;
 
 internal static class InteractionQueries
 {
+    // Blocks hide the name but keep the like. Bans exclude it from counts as well.
+    public static IQueryable<Like> ActiveLikes(this AppDbContext db) =>
+        db.Likes.Where(l => !l.User.IsBanned);
+
     /// <summary>
     /// Likes whose member may be named to this viewer: their own, or by someone whose full profile they can open.
     /// Every other like counts anonymously. Check access to the post separately.
@@ -14,13 +18,13 @@ internal static class InteractionQueries
     {
         if (viewerId is not int id)
         {
-            return db.Likes.Where(l => l.User.ProfileVisibility == VisibilityLevel.Public);
+            return db.ActiveLikes().Where(l => l.User.ProfileVisibility == VisibilityLevel.Public);
         }
 
         var blocked = db.BlockedInEitherDirection(id);
         var followed = db.FollowedBy(id);
         var friends = db.FriendsOf(id);
-        return from like in db.Likes
+        return from like in db.ActiveLikes()
                let level = like.User.ProfileVisibility
                where like.UserId == id ||
                      (!blocked.Contains(like.UserId) &&
@@ -39,9 +43,11 @@ internal static class InteractionQueries
     {
         // A block with the post owner hides the comment from everyone. Otherwise a commenter could block the owner
         // to keep a comment on the post that the owner can neither see nor delete.
-        var comments = db.Comments.Where(c => !db.Blocks.Any(b =>
-            (b.BlockerId == c.AuthorId && b.BlockedId == c.Post.AuthorId) ||
-            (b.BlockerId == c.Post.AuthorId && b.BlockedId == c.AuthorId)));
+        var comments = db.Comments
+            .Where(c => c.ModerationStatus == ModerationStatus.Active && !c.Author.IsBanned)
+            .Where(c => !db.Blocks.Any(b =>
+                (b.BlockerId == c.AuthorId && b.BlockedId == c.Post.AuthorId) ||
+                (b.BlockerId == c.Post.AuthorId && b.BlockedId == c.AuthorId)));
         if (viewerId is not int id)
         {
             return comments;

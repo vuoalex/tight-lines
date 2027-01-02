@@ -29,13 +29,14 @@ public class ModerationRulesTests
     [Fact]
     public void OnlyOpenReportsCountTowardsAutomaticHiding()
     {
-        Assert.Equal(ModerationStatus.Active, ModerationRules.ForOpenReports(ModerationStatus.Active, 9));
-        var hidden = ModerationRules.ForOpenReports(ModerationStatus.Active, 10);
+        const int threshold = ModerationRules.AutoHideThreshold;
+        Assert.Equal(ModerationStatus.Active, ModerationRules.ForOpenReports(ModerationStatus.Active, threshold - 1));
+        var hidden = ModerationRules.ForOpenReports(ModerationStatus.Active, threshold);
         Assert.Equal(ModerationStatus.AutoHidden, hidden);
 
         var dismissed = ModerationRules.ForOpenReports(hidden, 0);
         Assert.Equal(ModerationStatus.Active, dismissed);
-        Assert.Equal(ModerationStatus.AutoHidden, ModerationRules.ForOpenReports(dismissed, 11));
+        Assert.Equal(ModerationStatus.AutoHidden, ModerationRules.ForOpenReports(dismissed, threshold + 1));
         Assert.Equal(ModerationStatus.Removed, ModerationRules.ForOpenReports(ModerationStatus.Removed, 0));
     }
 

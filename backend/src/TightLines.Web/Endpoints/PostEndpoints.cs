@@ -134,7 +134,8 @@ public static class PostEndpoints
         }
 
         // An edited post keeps its likes and comments.
-        var row = await ToRows(db.Posts.Where(p => p.Id == post.Id), db, request.AuthorId).SingleOrDefaultAsync(ct);
+        var saved = db.VisiblePosts(request.AuthorId).Where(p => p.Id == post.Id);
+        var row = await ToRows(saved, db, request.AuthorId).SingleOrDefaultAsync(ct);
         if (row is null)
         {
             return Missing();
@@ -205,13 +206,14 @@ public static class PostEndpoints
     internal static IQueryable<PostRow> ToRows(IQueryable<Post> posts, AppDbContext db, int? viewerId)
     {
         var comments = db.VisibleComments(viewerId);
+        var likes = db.ActiveLikes();
         return posts.Select(p => new PostRow(
             p,
             new PostAuthor(p.AuthorId, p.Author.UserName!, p.Author.DisplayName,
                 AvatarEndpoints.Url(p.Author.UserName!, p.Author.AvatarKey)),
             new InteractionSummary(
-                db.Likes.Count(l => l.PostId == p.Id),
-                db.Likes.Any(l => l.PostId == p.Id && l.UserId == viewerId),
+                likes.Count(l => l.PostId == p.Id),
+                likes.Any(l => l.PostId == p.Id && l.UserId == viewerId),
                 comments.Count(c => c.PostId == p.Id))));
     }
 

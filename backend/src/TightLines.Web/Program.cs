@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -52,6 +53,9 @@ builder.Services
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
 
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(1));
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
@@ -59,6 +63,20 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.ExpireTimeSpan = TimeSpan.FromDays(7);
     options.SlidingExpiration = true;
+
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        // Keep Identity's stamp validation. A ban must also stop writes during the one-minute window.
+        await SecurityStampValidator.ValidatePrincipalAsync(context);
+        if (HttpMethods.IsGet(context.Request.Method) || context.Principal?.ViewerId() is not int id) return;
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+        if (await db.Users.AnyAsync(u => u.Id == id && u.IsBanned, context.HttpContext.RequestAborted))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+        }
+    };
 
     options.Events.OnRedirectToLogin = context =>
     {
@@ -153,6 +171,7 @@ app.MapSocialEndpoints();
 app.MapPostEndpoints();
 app.MapFeedEndpoints();
 app.MapInteractionEndpoints();
+app.MapReportEndpoints();
 
 app.Map("/api/{**catchall}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

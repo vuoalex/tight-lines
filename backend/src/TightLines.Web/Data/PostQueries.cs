@@ -8,7 +8,7 @@ internal static class PostQueries
     // SQL counterpart of PostVisibilityRules. Apply before projecting details, images or feed pages.
     public static IQueryable<Post> VisiblePosts(this AppDbContext db, int? viewerId)
     {
-        var active = db.Posts.Where(p => p.ModerationStatus == ModerationStatus.Active);
+        var active = db.Posts.Where(p => p.ModerationStatus == ModerationStatus.Active && !p.Author.IsBanned);
         if (viewerId is not int id)
         {
             return active.Where(p => p.Visibility == VisibilityLevel.Public &&

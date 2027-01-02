@@ -45,7 +45,7 @@ public static class ProfileEndpoints
     internal static async Task<ProfileAccess?> FindProfile(string normalizedHandle, int? viewerId, AppDbContext db,
         CancellationToken ct)
     {
-        var owners = db.Users.AsNoTracking().Where(u => u.NormalizedUserName == normalizedHandle);
+        var owners = db.Users.AsNoTracking().Where(u => !u.IsBanned && u.NormalizedUserName == normalizedHandle);
         if (viewerId is not int id)
         {
             var owner = await owners.SingleOrDefaultAsync(ct);

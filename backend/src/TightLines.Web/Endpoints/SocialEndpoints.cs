@@ -135,7 +135,7 @@ public static class SocialEndpoints
             from f in db.Friendships
             where f.Status == FriendshipStatus.Pending && (f.RequesterId == actor || f.AddresseeId == actor)
             join user in db.Users on (f.RequesterId == actor ? f.AddresseeId : f.RequesterId) equals user.Id
-            where !blocked.Contains(user.Id)
+            where !user.IsBanned && !blocked.Contains(user.Id)
             orderby f.CreatedAt descending, user.Id
             select new
             {
@@ -207,6 +207,7 @@ public static class SocialEndpoints
             from b in request.Db.Blocks
             where b.BlockerId == actor
             join user in request.Db.Users on b.BlockedId equals user.Id
+            where !user.IsBanned
             orderby b.CreatedAt descending, user.Id
             select new SocialUser(user.Id, user.UserName!, user.DisplayName)).ToArrayAsync(request.Ct);
 
@@ -232,7 +233,7 @@ public static class SocialEndpoints
             try
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                var visibility = await db.Users.Where(u => u.Id == userId)
+                var visibility = await db.Users.Where(u => u.Id == userId && !u.IsBanned)
                     .Select(u => (VisibilityLevel?)u.ProfileVisibility).SingleOrDefaultAsync(ct);
                 if (visibility is null)
                 {

@@ -66,7 +66,7 @@ public static class AuthEndpoints
         SignInManager<AppUser> signInManager)
     {
         var user = await userManager.FindByEmailAsync(request.Email);
-        if (user is null)
+        if (user is null || user.IsBanned)
         {
             return InvalidCredentialsProblem();
         }
@@ -97,9 +97,9 @@ public static class AuthEndpoints
         SignInManager<AppUser> signInManager)
     {
         var user = await userManager.GetUserAsync(principal);
-        if (user is null)
+        if (user is null || user.IsBanned)
         {
-            // Valid cookie for a user that no longer exists.
+            // The account may have been banned or deleted since sign-in.
             await signInManager.SignOutAsync();
             return TypedResults.Unauthorized();
         }
