@@ -13,6 +13,6 @@ public class Report
     public ReportStatus Status { get; set; } = ReportStatus.Open;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    // Reports dismissed together can be reopened as a batch.
+    // The closing action records who reviewed these reports and when.
     public int? ClosingActionId { get; set; }
 }

@@ -22,7 +22,7 @@ public static class ModerationRules
         return normalized is null ? reason != ModerationReason.Other : normalized.Length <= MaxNoteLength;
     }
 
-    // Recount after reporting, dismissing or reopening. Only an explicit restore can undo removal.
+    // Recount after reporting or dismissing. Only an explicit restore can undo removal.
     public static ModerationStatus ForOpenReports(ModerationStatus current, int openCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(openCount);
@@ -30,12 +30,11 @@ public static class ModerationRules
         return openCount >= AutoHideThreshold ? ModerationStatus.AutoHidden : ModerationStatus.Active;
     }
 
-    // The caller must also verify this is still the current decision on the target.
+    // Dismissals are final. Only original decisions can have a reversal.
     public static ModerationActionKind? ReversalFor(ModerationActionKind decision) => decision switch
     {
         ModerationActionKind.ApprovePhoto or ModerationActionKind.RejectPhoto => ModerationActionKind.ReturnToReview,
         ModerationActionKind.Remove => ModerationActionKind.Restore,
-        ModerationActionKind.Dismiss => ModerationActionKind.Reopen,
         ModerationActionKind.Ban => ModerationActionKind.Unban,
         _ => null,
     };

@@ -9,6 +9,6 @@ public enum ModerationActionKind
     Ban,
     ReturnToReview,
     Restore,
-    Reopen,
+    Reopen, // Read-only compatibility with earlier history rows.
     Unban
 }

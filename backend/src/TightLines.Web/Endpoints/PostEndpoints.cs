@@ -200,7 +200,7 @@ public static class PostEndpoints
         return null;
     }
 
-    internal sealed record PostRow(Post Post, PostAuthor Author, InteractionSummary Interactions);
+    internal sealed record PostRow(Post Post, PostAuthor Author, InteractionSummary Interactions, ImageRejection? Rejection);
 
     // Shared with the lists. Reads the author and counts in the same query, instead of once per post.
     internal static IQueryable<PostRow> ToRows(IQueryable<Post> posts, AppDbContext db, int? viewerId)
@@ -214,18 +214,24 @@ public static class PostEndpoints
             new InteractionSummary(
                 likes.Count(l => l.PostId == p.Id),
                 likes.Any(l => l.PostId == p.Id && l.UserId == viewerId),
-                comments.Count(c => c.PostId == p.Id))));
+                comments.Count(c => c.PostId == p.Id)),
+            p.AuthorId == viewerId && p.ImageRejectionId != null
+                ? db.ModerationActions
+                    .Where(a => a.Id == p.ImageRejectionId && a.Kind == ModerationActionKind.RejectPhoto &&
+                                a.TargetId == p.Id && a.ReviewedImageKey == p.ImageKey)
+                    .Select(a => new ImageRejection(a.Reason!.Value, a.Note)).FirstOrDefault()
+                : null));
     }
 
     // Shared with the lists so that owner-only fields have a single mapping.
     internal static PostResponse ToResponse(PostRow row, int? viewerId)
     {
-        var (post, author, interactions) = row;
+        var (post, author, interactions, rejection) = row;
         var owner = post.AuthorId == viewerId;
         return new PostResponse(post.Id, author, owner, post.Text, post.Visibility, post.Species, post.Weight,
             post.Location, post.EventDate, post.ImageKey is null ? null : $"/api/posts/{post.Id}/image",
             post.ImageAltText, post.CreatedAt, post.UpdatedAt, interactions.LikeCount, interactions.LikedByMe,
-            interactions.CommentCount, owner ? post.Version : null, owner ? post.ImageReviewStatus : null);
+            interactions.CommentCount, owner ? post.Version : null, owner ? post.ImageReviewStatus : null, rejection);
     }
 
     internal static IResult Missing() => Results.Problem(statusCode: 404, title: "Post not found.");

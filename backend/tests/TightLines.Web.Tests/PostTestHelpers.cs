@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TightLines.Core.Enums;
+using TightLines.Web.Data;
 using TightLines.Web.Data.Entities;
 
 namespace TightLines.Web.Tests;
@@ -81,4 +82,17 @@ internal static class PostTestHelpers
         Text = "A catch",
         Visibility = visibility,
     };
+
+    // Seed distinct reporters directly. Only the members submitting the final reports need sessions.
+    public static async Task SeedReports(AppDbContext db, int count, int? postId = null, int? commentId = null)
+    {
+        var reporters = Enumerable.Range(1, count).Select(i => new AppUser { DisplayName = $"Reporter {i}" }).ToArray();
+        db.Users.AddRange(reporters);
+        await db.SaveChangesAsync();
+        db.Reports.AddRange(reporters.Select(user => new Report
+        {
+            ReporterId = user.Id, PostId = postId, CommentId = commentId, Reason = ModerationReason.Spam,
+        }));
+        await db.SaveChangesAsync();
+    }
 }
